@@ -2035,7 +2035,7 @@ class Tray:
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
 
         name = media_path.name
-        action = QAction(shorten_media_name(name), menu)
+        action = QAction(shorten_media_name(name).replace("&", "&&"), menu)
         action.setToolTip(name)
         action.setData(str(media_path))
 
