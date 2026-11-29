@@ -32,6 +32,50 @@ You can also use "Open Video Folder" to add videos or images manually, then choo
 
 > "Clear History" clears recent history while keeping the current wallpaper. It does not delete any files.  
 
+## Q & A
+
+- Can I use images?
+  - Yes. **BB Video Wallpaper** supports images too.
+- Can it play audio?
+  - Playback is always muted.
+- Which formats are supported?
+  - Video: `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`
+  - Images: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp`
+- Why didn't my wallpaper change after I added a video?
+  - With one monitor, a wallpaper is applied automatically only when you import a single file.
+  - With multiple monitors, a wallpaper is applied automatically only when you import a single file and the video folder previously contained no supported videos or images.
+  - In other cases, apply it manually from "Select Video" or the menu for each monitor.
+- Can I use different wallpapers on two monitors?
+  - Yes. Choose a wallpaper for each monitor from its menu in the system tray.
+  - To make one monitor switch wallpapers along with another, choose "Follow Monitor" in its menu, then select the monitor to follow.
+- Why does the video sometimes pause?
+  - Some automatic pause options are enabled by default.
+  - Check "Options" > "Auto Pause".
+- Why are the edges of my wallpaper cropped?
+  - The default "Fill" mode centers and crops the wallpaper so it covers the screen.
+  - Try the other options under "Scaling Mode".
+- Can I import several files at once?
+  - Yes. "Add Video" lets you select multiple videos or images.
+- Is there a size limit when importing multiple files?
+  - The default total size limit for a batch import is 30 GiB. There is no total size limit when importing a single file.
+- What happens to files already imported if I click "Cancel Import" during a batch import?
+  - Files that finished importing are kept and remain available in the menu.
+- Can I turn off the preview that appears when I hover over a wallpaper?
+  - Yes. Go to "Options" > "Preview Size" and choose "Disable Preview".
+- What if the video shows a black screen or stutters?
+  - Try another mode under "Advanced" > "Hardware Decoding (Will Restart Automatically)".
+- Where are the wallpaper files stored?
+  - Choose "Open Video Folder" from the system tray to see the wallpaper files.
+  - All data files are stored in `%LOCALAPPDATA%\BB\BB Video Wallpaper\`.
+- Are imported wallpapers kept after uninstalling?
+  - Yes. The data files remain in `%LOCALAPPDATA%\BB\BB Video Wallpaper\`.
+
+## Advanced Usage
+
+You can change many of the defaults in **BB Video Wallpaper**.\
+Choose "Advanced" > "Open Configuration File" or open `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`.\
+See [Default Values](#default-values) below.
+
 ## Logs
 
 If you encounter a problem, check `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`.  
@@ -42,16 +86,25 @@ Logs record operations, warnings, and errors. Caught exceptions include full sta
 ## Requirements
 
 - [VLC](https://www.videolan.org/)
+- [Inno Setup](https://jrsoftware.org/inno-setup)
 
-### Put `VLC` in the appropriate location
+## Initial Setup
 
-```text
+1. Clone the repository
+
+```bash
+git clone https://github.com/BeefBB/bb-video-wallpaper.git
+```
+
+2. Copy the `VLC\` folder into the project and place a copy of its `libvlc.dll` at the project root
+
+```
 bb-video-wallpaper/
  ├─ icon/
  │   └─ bb-video-wallpaper.ico
  ├─ lang/
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
@@ -66,11 +119,26 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll
+ ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
-## Run
+## Run with Batch Files
+
+Double-click `run.bat` to launch the app.
+
+Right-click `create-vlc-lite.ps1` and select "Run with PowerShell" to create `VLC-lite\`.\
+Then double-click `build.bat` to build the app for packaging with Inno Setup.
+
+> Running `create-vlc-lite.ps1` deletes any existing `VLC-lite\` folder.
+
+## Run Manually
+
+```bash
+cd bb-video-wallpaper
+```
+
+Create a virtual environment
 
 ```bash
 py -m venv .venv
@@ -78,15 +146,25 @@ py -m venv .venv
 pip install -r requirements.txt
 ```
 
+Run the app directly
+
+> Administrator privileges are required.
+
+```bash
+py bb-video-wallpaper.py
+```
+
+Build the app
+
 ```bash
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
 After building, the output will be in `./dist`.  
 Then place `lang/`, `VLC/`, and `libvlc.dll` next to the `.exe`.  
-The final folder structure should look like this:  
+The final folder structure should look like this.
 
-```text
+```
 Folder/
  ├─ _internal/
  │   └─ ...
@@ -100,6 +178,10 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+## Create the Installer
+
+Build the app first, then open `installer/BB Video Wallpaper.iss` in Inno Setup and select "Compile".
 
 ## Default Values
 

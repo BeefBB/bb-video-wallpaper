@@ -32,6 +32,50 @@
 
 > "최근 기록 지우기"는 현재 배경화면을 유지하면서 최근 사용 기록을 지웁니다. 파일은 삭제하지 않습니다.  
 
+## Q & A
+
+- 이미지도 배경화면으로 사용할 수 있나요?
+  - 네. **BB 동영상 배경화면**은 이미지도 지원합니다.
+- 소리도 재생할 수 있나요?
+  - 동영상은 항상 음소거 상태로 재생됩니다.
+- 어떤 형식을 지원하나요?
+  - 동영상은 `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`를 지원합니다.
+  - 이미지는 `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp`를 지원합니다.
+- 동영상을 추가했는데 왜 배경화면이 바뀌지 않나요?
+  - 모니터가 한 대라면 파일을 하나만 가져올 때 자동으로 적용됩니다.
+  - 모니터가 여러 대라면 동영상 폴더에 지원되는 동영상이나 이미지가 하나도 없는 상태에서 파일을 하나만 가져올 때 자동으로 적용됩니다.
+  - 그 외에는 "동영상 선택" 또는 각 모니터의 메뉴에서 직접 적용할 수 있습니다.
+- 모니터 두 대에 서로 다른 배경화면을 사용할 수 있나요?
+  - 네. 시스템 트레이에서 각 모니터의 메뉴를 열어 배경화면을 따로 선택할 수 있습니다.
+  - 한 모니터의 배경화면을 다른 모니터와 함께 전환하려면 해당 모니터의 메뉴에서 "모니터 따라가기"를 선택한 뒤 따라갈 모니터를 고르세요.
+- 동영상이 가끔 일시 중지되는 이유는 무엇인가요?
+  - 일부 자동 일시 중지 옵션이 기본으로 활성화되어 있습니다.
+  - "옵션" > "자동 일시 중지"에서 확인할 수 있습니다.
+- 배경화면 가장자리가 잘리는 이유는 무엇인가요?
+  - 기본값인 "채우기"는 배경화면을 가운데에 배치하고 화면을 가득 채우도록 가장자리를 자릅니다.
+  - "크기 조정 모드"에서 다른 옵션을 사용해 보세요.
+- 여러 파일을 한꺼번에 가져올 수 있나요?
+  - 네. "동영상 추가"에서 여러 동영상이나 이미지를 한 번에 선택할 수 있습니다.
+- 여러 파일을 한꺼번에 가져올 때 크기 제한이 있나요?
+  - 여러 파일을 가져올 때 기본 총 크기 제한은 30 GiB입니다. 파일을 하나만 가져올 때는 총 크기 제한이 적용되지 않습니다.
+- 여러 파일을 가져오는 도중 "가져오기 취소"를 누르면 이미 가져온 파일은 어떻게 되나요?
+  - 가져오기가 완료된 파일은 그대로 남아 나중에도 메뉴에서 선택할 수 있습니다.
+- 배경화면 항목 위에 마우스를 올릴 때 나타나는 미리보기를 끌 수 있나요?
+  - 네. "옵션" > "미리보기 크기"에서 "미리보기 사용 안 함"을 선택하세요.
+- 동영상 화면이 검게 나오거나 재생이 끊기면 어떻게 하나요?
+  - "고급" > "하드웨어 디코딩 (자동으로 다시 시작됩니다)"에서 다른 모드를 사용해 보세요.
+- 배경화면 파일은 어디에 저장되나요?
+  - 시스템 트레이에서 "동영상 폴더 열기"를 선택하면 배경화면 파일을 볼 수 있습니다.
+  - 모든 데이터 파일은 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`에 저장됩니다.
+- 프로그램을 제거한 뒤에도 가져온 배경화면이 남아 있나요?
+  - 네. 데이터 파일은 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`에 남습니다.
+
+## 고급 사용 방법
+
+**BB 동영상 배경화면**의 여러 기본값을 변경할 수 있습니다.\
+"고급" > "설정 파일 열기"를 선택하거나 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`을 직접 여세요.\
+아래의 [기본값](#기본값)을 참고하세요.
+
 ## 로그
 
 문제가 발생하면 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`를 확인하세요.  
@@ -42,16 +86,25 @@
 ## 요구 사항
 
 - [VLC](https://www.videolan.org/)
+- [Inno Setup](https://jrsoftware.org/inno-setup)
 
-### `VLC`를 적절한 위치에 배치
+## 처음 준비하기
 
-```text
+1. 저장소 복제
+
+```bash
+git clone https://github.com/BeefBB/bb-video-wallpaper.git
+```
+
+2. `VLC\` 폴더를 프로젝트에 복사하고 그 안의 `libvlc.dll`도 프로젝트 루트에 별도로 복사
+
+```
 bb-video-wallpaper/
  ├─ icon/
  │   └─ bb-video-wallpaper.ico
  ├─ lang/
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
@@ -66,11 +119,26 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll
+ ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
-## 실행
+## 실행 (.bat 사용)
+
+`run.bat`을 두 번 클릭하여 실행합니다.
+
+`create-vlc-lite.ps1`을 마우스 오른쪽 버튼으로 클릭하고 "PowerShell에서 실행"을 선택하여 `VLC-lite\`를 만듭니다.\
+그런 다음 `build.bat`을 두 번 클릭하여 Inno Setup으로 패키징할 앱을 빌드합니다.
+
+> `create-vlc-lite.ps1`을 실행하면 기존 `VLC-lite\` 폴더가 삭제됩니다.
+
+## 실행 (수동)
+
+```bash
+cd bb-video-wallpaper
+```
+
+가상 환경 만들기
 
 ```bash
 py -m venv .venv
@@ -78,15 +146,25 @@ py -m venv .venv
 pip install -r requirements.txt
 ```
 
+앱 직접 실행
+
+> 관리자 권한이 필요합니다.
+
+```bash
+py bb-video-wallpaper.py
+```
+
+앱 빌드
+
 ```bash
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
 빌드 결과는 `./dist`에 생성됩니다.  
 그런 다음 `lang/`, `VLC/`, `libvlc.dll`을 `.exe` 옆에 배치하세요.  
-최종 폴더 구조는 다음과 같습니다:  
+최종 폴더 구조는 다음과 같습니다.
 
-```text
+```
 Folder/
  ├─ _internal/
  │   └─ ...
@@ -100,6 +178,10 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+## 설치 파일 만들기
+
+앱을 먼저 빌드한 다음 Inno Setup에서 `installer/BB Video Wallpaper.iss`를 열고 "Compile"을 선택하세요.
 
 ## 기본값
 
