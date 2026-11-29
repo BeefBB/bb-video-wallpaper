@@ -329,9 +329,7 @@ class Instance(QObject):
         needs_stop = self._stop_thread is not None
         if not needs_stop and self._player is not None:
             import vlc
-            needs_stop = self._player.get_state() not in (
-                getattr(vlc.State, "Stopped"), getattr(vlc.State, "NothingSpecial")
-            )
+            needs_stop = self._player.get_state() not in (vlc.State.Stopped, vlc.State.NothingSpecial)  # type: ignore
 
         if needs_stop:
             if not self._stop_player(process_events=process_events):
@@ -791,7 +789,7 @@ class Instance(QObject):
 
         import vlc
 
-        return self._player.get_state() in (getattr(vlc.State, "Playing"), getattr(vlc.State, "Paused"))
+        return self._player.get_state() in (vlc.State.Playing, vlc.State.Paused)  # type: ignore
 
 
     def _apply_pending(self) -> None:
@@ -825,7 +823,7 @@ class Instance(QObject):
         try:
             for index in range(count):
                 track = track_array[index].contents
-                if track.id != selected or track.type != getattr(vlc.TrackType, "video") or not track.audio:
+                if track.id != selected or track.type != vlc.TrackType.video or not track.audio:  # type: ignore
                     continue
 
                 # python-vlc 將 union 展開成獨立欄位, video 資料實際位於第一個指標槽位
@@ -838,8 +836,8 @@ class Instance(QObject):
                     width *= video.sar_num
                     height *= video.sar_den
                 self._video_transposed = video.orientation in (
-                    getattr(vlc.VideoOrient, "left_top"), getattr(vlc.VideoOrient, "left_bottom"),
-                    getattr(vlc.VideoOrient, "right_top"), getattr(vlc.VideoOrient, "right_bottom")
+                    vlc.VideoOrient.left_top, vlc.VideoOrient.left_bottom,  # type: ignore
+                    vlc.VideoOrient.right_top, vlc.VideoOrient.right_bottom  # type: ignore
                 )
                 if self._video_transposed:
                     width, height = height, width

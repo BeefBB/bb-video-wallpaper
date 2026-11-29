@@ -2490,7 +2490,7 @@ def main() -> int:
 
     if already_running:
 
-        mutex.Close()  # type: ignore
+        mutex.Close()
 
         LANG = config_store.load_language()
         show_already_running_toast()
@@ -2521,7 +2521,7 @@ def main() -> int:
         remaining = desktop_ready_deadline - time.monotonic()
         if remaining <= 0:
             logger.error("啟動時等待 Windows 桌面就緒逾時 (%s 秒)", DESKTOP_READY_TIMEOUT_SECONDS)
-            mutex.Close()  # type: ignore
+            mutex.Close()
             return 1
 
         time.sleep(1)
@@ -2565,7 +2565,7 @@ def main() -> int:
 
         logging.shutdown()
 
-        mutex.Close()  # type: ignore
+        mutex.Close()
 
         command = [sys.executable]
         if not getattr(sys, "frozen", False):

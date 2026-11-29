@@ -87,8 +87,6 @@ def run_display_probe(directory: Path, operation: str) -> None:
     assert module.initialize_vlc()
     import vlc
 
-    paused_state: vlc.State = getattr(vlc.State, "Paused")
-
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
     display = bb_video_display.Instance()
@@ -141,7 +139,7 @@ def run_display_probe(directory: Path, operation: str) -> None:
         player = display._player
         return (
             current is not None and abs(current - position) < 250 and
-            player is not None and player.get_state() == paused_state
+            player is not None and player.get_state() == vlc.State.Paused  # type: ignore
         )
 
 
@@ -212,9 +210,8 @@ def run_recovery_probe(media: Path, operation: str) -> None:
     dll_directory = module._vlc_dll_directory
     import vlc
 
-    # python-vlc 動態建立列舉成員, 以名稱查取並註明型別
-    playing_state: vlc.State = getattr(vlc.State, "Playing")
-    paused_state: vlc.State = getattr(vlc.State, "Paused")
+    playing_state: vlc.State = vlc.State.Playing  # type: ignore
+    paused_state: vlc.State = vlc.State.Paused  # type: ignore
 
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
@@ -298,7 +295,7 @@ def run_recovery_probe(media: Path, operation: str) -> None:
             QTimer.singleShot(0, lambda: delivered.append(True))
             if operation in ("stop", "pause"):
                 wallpaper.manual_stop()
-                assert wallpaper.play_state == "stop" and player.get_state() == getattr(vlc.State, "Stopped")
+                assert wallpaper.play_state == "stop" and player.get_state() == vlc.State.Stopped  # type: ignore
             else:
                 selected = media if operation == "video" else media.with_suffix(".png")
                 wallpaper.select_media(selected)

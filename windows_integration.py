@@ -10,8 +10,8 @@ import math
 from pathlib import Path
 import subprocess
 import sys
-from typing import TYPE_CHECKING
 
+import pywintypes
 import win32gui
 import win32con
 import win32api
@@ -149,7 +149,7 @@ def screen_pixel_size(screen: QScreen) -> QSize | None:
 # 唯一的 Mutex 名稱
 MUTEX_NAME = "Global\\BBVideoWallpaper_SingleInstance_Mutex"
 
-def is_already_running() -> tuple[bool, object]:
+def is_already_running() -> tuple[bool, pywintypes.HANDLEType]:
     """
     檢查程式是否已經在執行中
     """
@@ -427,10 +427,9 @@ def create_workerw(parent_hwnd) -> int:
     try:
 
         wc = win32gui.WNDCLASS()
-        wc.hInstance = win32api.GetModuleHandle(None)                                                         # type: ignore
-        wc.lpszClassName = "WorkerW"                                                                          # type: ignore
-        wc.style = win32con.CS_VREDRAW | win32con.CS_HREDRAW                                                  # type: ignore
-        wc.lpfnWndProc = lambda hwnd, msg, wParam, lParam: win32gui.DefWindowProc(hwnd, msg, wParam, lParam)  # type: ignore
+        wc.hInstance = win32api.GetModuleHandle(None)         # type: ignore
+        wc.lpszClassName = "WorkerW"                          # type: ignore
+        wc.style = win32con.CS_VREDRAW | win32con.CS_HREDRAW  # type: ignore
         win32gui.RegisterClass(wc)
 
     except win32gui.error as error:
@@ -632,9 +631,6 @@ CLSID_VIRTUAL_DESKTOP_MANAGER = ComGUID("{AA509086-5CA9-4C25-8F95-589D3C07B48A}"
 
 class IVirtualDesktopManager(IUnknown):
 
-    if TYPE_CHECKING:
-        def IsWindowOnCurrentVirtualDesktop(self, top_level_window: int) -> int: ...
-
     _iid_ = ComGUID("{A5CD92FF-29BE-454C-8D04-D82879FB3F1B}")
     _methods_ = [
         COMMETHOD(
@@ -666,7 +662,7 @@ def is_on_current_desktop(hwnd: int) -> bool:
                 interface=IVirtualDesktopManager
             )
 
-        return bool(_virtual_desktop_manager.IsWindowOnCurrentVirtualDesktop(hwnd))
+        return bool(_virtual_desktop_manager.IsWindowOnCurrentVirtualDesktop(hwnd))  # type: ignore
 
     except Exception:
         return False
