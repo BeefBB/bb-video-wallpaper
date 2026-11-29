@@ -213,6 +213,17 @@ def get_media() -> list[Path]:
     ]
 
 
+def shorten_media_name(name: str) -> str:
+    """
+    縮短媒體名稱
+    """
+
+    if len(name) <= 40:
+        return name
+
+    return f"{name[:20]} ... {name[-12:]}"
+
+
 class MediaImportThread(QThread):
     """
     匯入媒體的背景執行緒
@@ -1511,12 +1522,7 @@ class Tray:
             path = next(iter(media_paths))
 
             if path is not None:
-                name = path.stem
-
-                if len(name) > 40:
-                    name = name[:32] + ".."
-
-                text = f"{text} - {name}"
+                text = f"{text} - {shorten_media_name(path.stem)}"
 
         self.tray.setToolTip(text)
 
@@ -2029,7 +2035,7 @@ class Tray:
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
 
         name = media_path.name
-        action = QAction(name if len(name) <= 40 else name[:32] + "..", menu)
+        action = QAction(shorten_media_name(name), menu)
         action.setToolTip(name)
         action.setData(str(media_path))
 
