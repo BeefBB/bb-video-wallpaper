@@ -12,7 +12,7 @@
 
 ### 截图
 
-![截图](../assets/screenshot.png)
+![截图](../assets/screenshot.cn.png)
 
 # 下载
 

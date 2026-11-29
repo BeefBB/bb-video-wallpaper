@@ -12,7 +12,7 @@
 
 ### スクリーンショット
 
-![スクリーンショット](../assets/screenshot.png)
+![スクリーンショット](../assets/screenshot.ja.png)
 
 # ダウンロード
 

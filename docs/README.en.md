@@ -12,7 +12,7 @@ Store your wallpapers in a single folder, making it easy to switch between them 
 
 ### Screenshot
 
-![Screenshot](../assets/screenshot.png)
+![Screenshot](../assets/screenshot.en.png)
 
 # Download
 

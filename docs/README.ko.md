@@ -12,7 +12,7 @@
 
 ### 스크린샷
 
-![스크린샷](../assets/screenshot.png)
+![스크린샷](../assets/screenshot.ko.png)
 
 # 다운로드
 
