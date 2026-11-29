@@ -2,9 +2,11 @@
 Windows 桌面掛載, 視窗偵測, 電源通知與開機排程
 """
 
+from collections.abc import Iterable
 import ctypes
 from ctypes import wintypes
 import logging
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -36,7 +38,14 @@ def get_monitor_id(hwnd: int) -> str:
     """
 
     monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
-    display_name = win32api.GetMonitorInfo(monitor)["Device"]
+    return _display_device_id(win32api.GetMonitorInfo(monitor)["Device"])
+
+
+def _display_device_id(display_name: str) -> str:
+    """
+    從 Windows 顯示裝置名稱查出桌布使用的螢幕 ID
+    """
+
     index = 0
 
     while True:
@@ -55,6 +64,66 @@ def get_monitor_id(hwnd: int) -> str:
 
     # 遠端或虛擬顯示器可能沒有裝置介面, 改以 Windows 顯示裝置名稱區分
     return f"display:{display_name.casefold()}"
+
+
+def get_monitor_positions(screen_ids: Iterable[str]) -> dict[str, tuple[str, int | None]]:
+    """
+    依主螢幕中心計算方位, 同方位的螢幕由近至遠編號
+    """
+
+    try:
+        monitors = win32api.EnumDisplayMonitors()
+    except win32api.error:
+        return {}
+
+    centers: dict[str, tuple[float, float]] = {}
+    primary_id = None
+
+    for monitor, _, _ in monitors:
+
+        try:
+            info = win32api.GetMonitorInfo(int(monitor))
+        except win32api.error:
+            # 螢幕可能在列舉後被拔除
+            continue
+
+        screen_id = _display_device_id(info["Device"])
+        left, top, right, bottom = info["Monitor"]
+        centers[screen_id] = ((left + right) / 2, (top + bottom) / 2)
+        if info["Flags"] & win32con.MONITORINFOF_PRIMARY:
+            primary_id = screen_id
+
+    if primary_id is None:
+        return {}
+
+    primary_x, primary_y = centers[primary_id]
+    # Windows 的 Y 軸向下, 方位由右開始順時針排列
+    directions = ("right", "lower_right", "down", "lower_left", "left", "upper_left", "up", "upper_right")
+    groups: dict[str, list[tuple[float, str]]] = {}
+
+    for screen_id in screen_ids:
+
+        if screen_id == primary_id or screen_id not in centers:
+            continue
+
+        x, y = centers[screen_id]
+        dx, dy = x - primary_x, y - primary_y
+        if dx == dy == 0:
+            continue
+
+        angle = math.degrees(math.atan2(dy, dx))
+        direction = directions[math.floor((angle + 22.5) / 45) % 8]
+        groups.setdefault(direction, []).append((dx * dx + dy * dy, screen_id))
+
+    positions: dict[str, tuple[str, int | None]] = {primary_id: ("primary", None)}
+
+    for direction, group in groups.items():
+        # 等距時保留傳入的選單順序
+        group.sort(key=lambda item: item[0])
+        for rank, (_, screen_id) in enumerate(group, start=1):
+            positions[screen_id] = (direction, rank if len(group) > 1 else None)
+
+    return positions
 
 
 def screen_pixel_size(screen: QScreen) -> QSize | None:

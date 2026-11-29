@@ -1160,6 +1160,46 @@ class ImportMenuTests(QtTestCase):
         return worker
 
 
+    def test_screen_menu_positions_refresh_after_primary_change_and_unplug(self) -> None:
+        """
+        模擬三台螢幕切換主螢幕與拔除, 檢查兩層選單的方位與同向編號
+        """
+
+        for screen_id in ("screen-b", "screen-c"):
+            self.tray.wallpapers[screen_id] = self.make_wallpaper(screen_id, mock.Mock())
+        self.namespace["config_store"].load.return_value.update(recentVideo=[], recentDisplayCount=4)
+
+        info = {
+            2: {"Device": "screen-b", "Flags": 1, "Monitor": (0, 0, 1920, 1080)},
+            3: {"Device": "screen-c", "Flags": 0, "Monitor": (1920, -200, 3000, 1720)},
+            1: {"Device": "screen-a", "Flags": 0, "Monitor": (3000, 0, 4920, 1080)},
+        }
+        monitors = [(handle, None, data["Monitor"]) for handle, data in info.items()]
+        enum_monitors = self.enterContext(
+            mock.patch.object(windows.win32api, "EnumDisplayMonitors", return_value=monitors)
+        )
+        self.enterContext(mock.patch.object(windows.win32api, "GetMonitorInfo", side_effect=info.__getitem__))
+        self.enterContext(mock.patch.object(windows, "_display_device_id", side_effect=lambda name: name))
+        self.tray.rebuild_screen_menus()
+
+        def check_menus(expected: list[str]) -> None:
+            self.menu.aboutToShow.emit()
+            screens = self.tray.screen_menus
+            self.assertEqual([menu.menuAction().text() for menu in screens.values()], expected)
+            screens["screen-c"].aboutToShow.emit()
+            follow = next(action.menu() for action in screens["screen-c"].actions() if action.text() == "跟隨螢幕")
+            self.assertEqual([action.text() for action in follow.actions()], expected[:2])
+
+        check_menus(["螢幕 1 (右2)", "螢幕 2 (主)", "螢幕 3 (右1)"])
+        info[2]["Flags"] = 0
+        info[3]["Flags"] = 1
+        check_menus(["螢幕 1 (右)", "螢幕 2 (左)", "螢幕 3 (主)"])
+
+        # Windows 已移除最右側螢幕, Qt 的拔除通知還沒送達
+        enum_monitors.return_value = monitors[:2]
+        check_menus(["螢幕 1", "螢幕 2 (左)", "螢幕 3 (主)"])
+
+
     def test_completed_import_waits_for_reattach_and_plays_only_once(self) -> None:
         """
         等待中的匯入遇到重複重掛通知也只套用一次

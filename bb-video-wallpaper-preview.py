@@ -42,7 +42,8 @@ def add_previews(
 ) -> None:
 
     prefix = "多螢幕-" if multiple else "單螢幕-"
-    screens = tuple(f'{text["monitor"]} {number}' for number in range(1, 4))
+    positions = ("monitor_right", "monitor_primary", "monitor_upper_right")
+    screens = tuple(f'{text["monitor"]} {number} ({text[position]})' for number, position in enumerate(positions, 1))
     preview_titles = chinese_text | {
         screen: f'{chinese_text["monitor"]} {number}' for number, screen in enumerate(screens, 1)
     }

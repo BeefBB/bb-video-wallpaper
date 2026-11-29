@@ -40,6 +40,7 @@ from windows_integration import (
     delete_task,
     get_display_state,
     get_monitor_id,
+    get_monitor_positions,
     is_already_running,
     is_any_fullscreen,
     is_on_battery,
@@ -1165,6 +1166,7 @@ class Tray:
         exit_action = QAction(tr("exit"), menu)
 
         menu.aboutToShow.connect(self.refresh_playback_actions)
+        menu.aboutToShow.connect(self.refresh_screen_titles)
         menu.aboutToShow.connect(
             # 選單顯示後取得焦點(避免首次開啟時點外部無法關閉)
             lambda: menu.activateWindow() if menu.isVisible() else None,
@@ -1482,9 +1484,11 @@ class Tray:
             self.menu.insertMenu(self.add_media_action, self.media_menu)
 
         elif len(self.wallpapers) > 1:
-            for number, screen_id in enumerate(self.wallpapers, start=1):
+
+            for screen_id in self.wallpapers:
+
                 menu = MediaPreviewMenu(
-                    f'{tr("monitor")} {number}',
+                    "",
                     self.menu,
                     media_dir=MEDIA_DIR,
                     thumbnail_dir=THUMBNAIL_DIR,
@@ -1503,8 +1507,37 @@ class Tray:
                 self.screen_menus[screen_id] = menu
                 self.menu.insertMenu(self.add_media_action, menu)
 
+            self.refresh_screen_titles()
+
         self.refresh_playback_actions()
         self.refresh_tooltip()
+
+
+    def refresh_screen_titles(self) -> None:
+        """
+        更新螢幕選單標題, 取不到方位時只顯示原本的螢幕編號
+        """
+
+        if not self.screen_menus:
+            return
+
+        positions = get_monitor_positions(self.screen_menus)
+
+        for number, (screen_id, menu) in enumerate(self.screen_menus.items(), start=1):
+
+            title = f'{tr("monitor")} {number}'
+
+            position = positions.get(screen_id)
+            if position is not None:
+
+                direction, rank = position
+                label = tr(f"monitor_{direction}")
+                if rank is not None:
+                    label = tr("monitor_position_numbered").format(position=label, number=rank)
+
+                title += f" ({label})"
+
+            menu.setTitle(title)
 
 
     def refresh_tooltip(self) -> None:
@@ -1917,11 +1950,11 @@ class Tray:
         follow_menu.menuAction().setCheckable(True)
         follow_menu.menuAction().setChecked(screen_id in sources)
 
-        for number, source_id in enumerate(self.wallpapers, start=1):
+        for source_id, source_menu in self.screen_menus.items():
             if source_id == screen_id:
                 continue
 
-            action = follow_menu.addAction(f'{tr("monitor")} {number}')
+            action = follow_menu.addAction(source_menu.title())
             action.setCheckable(True)
             action.setChecked(sources.get(screen_id) == source_id)
             action.setEnabled(self.follow_controller.can_follow(screen_id, source_id))
