@@ -1,3 +1,5 @@
+<img src="./assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB 影片桌布
 
 **繁體中文 | [简体中文](docs/README.cn.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [English](docs/README.en.md)**
@@ -12,7 +14,7 @@
 
 ### 截圖
 
-![截圖](./assets/screenshot.png)
+<p align="center"><img src="./assets/screenshot.png" alt="截圖"></p>
 
 # 下載
 
