@@ -66,7 +66,7 @@
   - 到 "進階" > "硬體解碼 (將自動重啟)" 試試其他模式
 - 桌布檔案存在哪裡?
   - 從系統匣選 "開啟影片資料夾" 就能看到桌布檔案
-  - 所有資料檔案都在 `%LOCALAPPDATA%\BB\BB Video Wallpaper\` 資料夾
+  - 所有資料檔案都在 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`
 - 解除安裝後, 已匯入的桌布還在嗎?
   - 會保留. 資料檔案仍存放在 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`
 
@@ -86,8 +86,17 @@
 ## 需求
 
 - [VLC](https://www.videolan.org/)
+- [Inno Setup](https://jrsoftware.org/inno-setup)
 
-### 把 `VLC` 放在適當位置
+## 初次準備
+
+1. 拉取
+
+```bash
+git clone https://github.com/BeefBB/bb-video-wallpaper.git
+```
+
+2. 複製 `VLC\` 與內部的 `libvlc.dll` , 然後放在適當位置
 
 ```
 bb-video-wallpaper/
@@ -95,7 +104,7 @@ bb-video-wallpaper/
  │   └─ bb-video-wallpaper.ico
  ├─ lang/
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
@@ -110,17 +119,44 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll
+ ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
-## 執行
+## 執行 (使用.bat)
+
+雙擊 `run.bat` 直接執行
+
+用 PowerShell 執行
+
+右鍵 `create-vlc-lite.ps1` , 點選 `用 PowerShell 執行` , 製作出 `VLC-lite\`,  
+然後雙擊 `build.bat` 編譯, 供後續 Inno Setup 打包使用
+
+> 注意, 執行 `create-vlc-lite.ps1` 會刪除既有 `VLC-lite\`
+
+## 執行 (手動)
+
+```bash
+cd bb-video-wallpaper
+```
+
+建立虛擬環境
 
 ```bash
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+直接執行
+
+> 需要管理員權限
+
+```bash
+py bb-video-wallpaper.py
+```
+
+編譯
 
 ```bash
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
@@ -144,6 +180,10 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+## 打包成安裝檔
+
+請先完成程式打包, 再用 Inno Setup 開啟 `installer/BB Video Wallpaper.iss` 並選擇 Compile
 
 ## 預設值
 
