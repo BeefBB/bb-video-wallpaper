@@ -1,3 +1,5 @@
+<img src="../assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB 동영상 배경화면
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | [日本語](README.ja.md) | 한국어 | [English](README.en.md)**
@@ -12,7 +14,7 @@
 
 ### 스크린샷
 
-![스크린샷](../assets/screenshot.ko.png)
+<p align="center"><img src="../assets/screenshot.ko.png" alt="스크린샷"></p>
 
 # 다운로드
 

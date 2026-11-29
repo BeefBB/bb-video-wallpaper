@@ -1,3 +1,5 @@
+<img src="../assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB Video Wallpaper
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | English**
@@ -12,7 +14,7 @@ Store your wallpapers in a single folder, making it easy to switch between them 
 
 ### Screenshot
 
-![Screenshot](../assets/screenshot.en.png)
+<p align="center"><img src="../assets/screenshot.en.png" alt="Screenshot"></p>
 
 # Download
 

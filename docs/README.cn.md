@@ -1,3 +1,5 @@
+<img src="../assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB 视频壁纸
 
 **[繁體中文](../README.md) | 简体中文 | [日本語](README.ja.md) | [한국어](README.ko.md) | [English](README.en.md)**
@@ -12,7 +14,7 @@
 
 ### 截图
 
-![截图](../assets/screenshot.cn.png)
+<p align="center"><img src="../assets/screenshot.cn.png" alt="截图"></p>
 
 # 下载
 
