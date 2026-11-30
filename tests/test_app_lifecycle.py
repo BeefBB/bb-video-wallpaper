@@ -5,6 +5,7 @@
 
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -1043,7 +1044,7 @@ class ImportMenuTests(QtTestCase):
             "SUPPORTED_MEDIA_EXTENSIONS": {".mp4", ".png"},
             "SUPPORTED_VIDEO_EXTENSIONS": {".mp4"},
             "config_store": config_store,
-            "task_exists": lambda: False,
+            "task_exists": mock.Mock(return_value=False),
             "FILE": ROOT / "BB Video Wallpaper.exe",
             "create_task": mock.Mock(),
             "delete_task": mock.Mock(),
@@ -1158,6 +1159,35 @@ class ImportMenuTests(QtTestCase):
         self.assertIs(self.tray.import_thread, worker)
         self.tray.play_from_menu.assert_not_called()
         return worker
+
+
+    def test_startup_status_refreshes_when_options_reopen_after_failed_toggle(self) -> None:
+        """
+        模擬建立與刪除排程失敗, 再開啟選單時以查詢結果恢復勾選狀態
+        """
+
+        menu = self.tray.options_menu
+        action = next(action for action in menu.actions() if action.text() == self.namespace["tr"]("startup"))
+        task_exists = self.namespace["task_exists"]
+        task_exists.assert_not_called()
+
+        for task_present, operation, args in (
+            (False, self.namespace["create_task"], (self.namespace["FILE"],)),
+            (True, self.namespace["delete_task"], ()),
+        ):
+            with self.subTest(task_present=task_present):
+                task_exists.reset_mock()
+                task_exists.return_value = task_present
+                operation.side_effect = subprocess.CalledProcessError(1, "scheduled task")
+                menu.aboutToShow.emit()
+                self.assertEqual(action.isChecked(), task_present)
+
+                action.trigger()
+                operation.assert_called_once_with(*args)
+                task_exists.assert_called_once_with()
+
+                menu.aboutToShow.emit()
+                self.assertEqual(action.isChecked(), task_present)
 
 
     def test_screen_menu_positions_refresh_after_primary_change_and_unplug(self) -> None:

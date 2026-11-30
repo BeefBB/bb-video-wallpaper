@@ -7,6 +7,7 @@ import ctypes
 from ctypes import wintypes
 import logging
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -349,35 +350,31 @@ def create_task(executable_path: Path) -> None:
         command.insert(0, sys.executable)
 
     cmd = [
-        "schtasks",
-        "/Create",
-        "/TN", TASK_NAME,
-        "/TR", subprocess.list2cmdline(command),
-        "/SC", "ONLOGON",
-        "/RL", "HIGHEST",
-        "/F"
-    ]
-
-    subprocess.run(
-        cmd,
-        check=True,
-        creationflags=subprocess.CREATE_NO_WINDOW
-    )
-
-    cmd = [
         "powershell",
+        "-NoProfile",
+        "-NonInteractive",
         "-Command",
         f"""
-        $task = Get-ScheduledTask -TaskName '{TASK_NAME}'
-        $task.Settings.DisallowStartIfOnBatteries = $false
-        $task.Settings.StopIfGoingOnBatteries = $false
-        $task.Settings.ExecutionTimeLimit = 'PT0S'
-        Set-ScheduledTask -InputObject $task
+        $ErrorActionPreference = 'Stop'
+        $action = New-ScheduledTaskAction -Execute $env:BB_VIDEO_WALLPAPER_TASK_EXECUTE `
+            -Argument $env:BB_VIDEO_WALLPAPER_TASK_ARGUMENTS
+        $trigger = New-ScheduledTaskTrigger -AtLogOn
+        $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+            -ExecutionTimeLimit ([TimeSpan]::Zero)
+        Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $action -Trigger $trigger `
+            -Principal $principal -Settings $settings -Force | Out-Null
         """.strip()
     ]
 
     subprocess.run(
         cmd,
+        env={
+            **os.environ,
+            "BB_VIDEO_WALLPAPER_TASK_EXECUTE": command[0],
+            "BB_VIDEO_WALLPAPER_TASK_ARGUMENTS": subprocess.list2cmdline(command[1:]),
+        },
         check=True,
         creationflags=subprocess.CREATE_NO_WINDOW
     )
@@ -395,6 +392,7 @@ def delete_task() -> None:
             "/TN", TASK_NAME,
             "/F"
         ],
+        check=True,
         creationflags=subprocess.CREATE_NO_WINDOW
     )
 
@@ -408,8 +406,7 @@ def task_exists() -> bool:
         [
             "schtasks",
             "/Query",
-            "/TN",
-            TASK_NAME
+            "/TN", TASK_NAME
         ],
         capture_output=True,
         text=True,

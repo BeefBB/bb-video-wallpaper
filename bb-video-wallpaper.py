@@ -1230,7 +1230,6 @@ class Tray:
 
         startup_action = QAction(tr("startup"), menu)
         startup_action.setCheckable(True)
-        startup_action.setChecked(task_exists())
 
         exit_action.triggered.connect(self.exit)
 
@@ -1326,6 +1325,7 @@ class Tray:
         self.options_menu.addSeparator()
 
         self.options_menu.addAction(startup_action)
+        self.options_menu.aboutToShow.connect(lambda: startup_action.setChecked(task_exists()))
         # ################
 
         # "進階"選單
@@ -2441,10 +2441,13 @@ class Tray:
 
     def toggle_startup(self, checked: bool) -> None:
 
-        if checked:
-            create_task(FILE)
-        else:
-            delete_task()
+        try:
+            if checked:
+                create_task(FILE)
+            else:
+                delete_task()
+        except (OSError, subprocess.CalledProcessError):
+            logger.exception("切換開機自動啟動失敗 - checked=%s", checked)
 
 
     def shutdown(self) -> None:
@@ -2593,9 +2596,13 @@ def main() -> int:
             if not config_store.save(config):
                 return 1
 
-            delete_task()
+            try:
+                delete_task()
+            except (OSError, subprocess.CalledProcessError):
+                # 刪除失敗 或 不存在 都會被當錯誤
+                logger.exception("還原預設值 - 無法刪除開機排程")
 
-            logger.info("reset_defaults")
+            logger.info("還原預設值")
 
         logging.shutdown()
 
