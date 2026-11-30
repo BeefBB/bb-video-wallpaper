@@ -794,7 +794,7 @@ def _save_cache_png(
     with tempfile.NamedTemporaryFile(
         dir=destination.parent,
         prefix=".thumbnail-",
-        suffix=".tmp",
+        suffix=".bbtmp",
         delete=False
     ) as temp:
         temp_path = Path(temp.name)

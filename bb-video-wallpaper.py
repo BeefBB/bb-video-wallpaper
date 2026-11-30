@@ -137,6 +137,37 @@ def initialize_logging() -> None:
     )
 
 
+def cleanup_temp_files(directory: Path) -> None:
+    """
+    清除目錄及子目錄內的暫存檔
+    """
+
+    for root, subdirectories, filenames in os.walk(directory):
+
+        folder = Path(root)
+
+        try:
+            # 略過連結目錄, 避免清理其指向的其他位置
+            if folder.resolve() != folder.absolute():
+                subdirectories.clear()
+                continue
+
+        except (OSError, RuntimeError):
+            subdirectories.clear()
+            logger.warning("檢查暫存檔目錄失敗 - %s", folder, exc_info=True)
+            continue
+
+        for name in filenames:
+            if not name.lower().endswith(".bbtmp"):
+                continue
+
+            path = folder / name
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("清除暫存檔失敗 - %s", path, exc_info=True)
+
+
 def initialize_vlc() -> bool:
     """
     設定 VLC DLL 搜尋位置並載入原生函式庫
@@ -2498,6 +2529,9 @@ def main() -> int:
         return 0
 
     initialize_logging()
+
+    for directory in (SINGLE_IMPORT_DIR, THUMBNAIL_DIR, THUMBNAIL_DIR.parent / "backgrounds"):
+        cleanup_temp_files(directory)
 
     if not initialize_vlc():
         return 1
