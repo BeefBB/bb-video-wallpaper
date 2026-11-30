@@ -41,6 +41,8 @@ You can also use "Open Video Folder" to add videos or images manually, then choo
 - Which formats are supported?
   - Video: `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`
   - Images: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp`
+- How do I delete a video?
+  - You can't delete videos directly from the menu. Choose "Open Video Folder" and delete the file manually.
 - Why didn't my wallpaper change after I added a video?
   - With one monitor, a wallpaper is applied automatically only when you import a single file.
   - With multiple monitors, a wallpaper is applied automatically only when you import a single file and the video folder previously contained no supported videos or images.
