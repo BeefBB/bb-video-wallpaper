@@ -2502,8 +2502,8 @@ def main() -> int:
     if not initialize_vlc():
         return 1
 
-    # 修復設定檔
     try:
+        # 下面的load_language()一樣會修復設定檔, 這個只是為了在全新安裝時建立設定檔
         if not config_store.save(config_store.load()):
             return 1
 
