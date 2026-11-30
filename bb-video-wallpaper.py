@@ -570,7 +570,7 @@ class Wallpaper(QWidget):
                 if self.screen_id not in screen_wallpapers:
                     config_store.remember_wallpaper(self.screen_id, initial_media)
 
-                logger.info("init - play")
+                logger.info("初始 - 播放")
 
             except Exception:
                 logger.exception("載入初始桌布時發生錯誤 - %s", initial_media)
@@ -693,7 +693,7 @@ class Wallpaper(QWidget):
             return
 
         self.apply_playback_state(PlaybackState("play"), force=True)
-        logger.info("manual - play")
+        logger.info("手動 - 播放")
 
 
     def manual_pause(self) -> None:
@@ -708,7 +708,7 @@ class Wallpaper(QWidget):
         ):
             self.apply_playback_state(PlaybackState("pause"))
 
-        logger.info("manual - pause")
+        logger.info("手動 - 暫停")
 
 
     def manual_stop(self) -> None:
@@ -717,7 +717,7 @@ class Wallpaper(QWidget):
         """
 
         self.apply_playback_state(PlaybackState("stop"), force=True)
-        logger.info("manual - stop")
+        logger.info("手動 - 停止")
 
 
     def get_playback_time(self) -> int | None:
@@ -799,7 +799,7 @@ class Wallpaper(QWidget):
                 self.schedule_reattach(2000)
                 return
 
-            logger.info("reattach_to_desktop - start")
+            logger.info("重新掛載桌布 - 開始")
 
             # 解除輸出時保留模組內的播放意圖與進度, 等待期間繼續處理 Qt 事件
             self.instance_video.set_hwnd(0, process_events=True)
@@ -840,7 +840,7 @@ class Wallpaper(QWidget):
             self.is_recreating = False
             self.reattach_retry_count = 0
 
-            logger.info("reattach_to_desktop - finish")
+            logger.info("重新掛載桌布 - 完成")
 
         except Exception:
 
@@ -886,7 +886,7 @@ class Wallpaper(QWidget):
         is_image = path.suffix.lower() in SUPPORTED_IMAGE_EXTENSIONS
 
         self._stop_media_output()
-        logger.debug("設定播放的媒體檔案 - stop")
+        logger.debug("設定播放的媒體檔案 - 停止輸出")
 
         if is_image:
             self.instance_image.set_media(path)
@@ -1010,7 +1010,7 @@ class Wallpaper(QWidget):
             return
 
         self.fullscreen_detection_ready = True
-        logger.debug("啟動全螢幕視窗偵測 - ready")
+        logger.debug("啟動全螢幕視窗偵測 - 就緒")
 
 
     def check_auto_pause(self, *, from_timer: bool = False) -> None:
@@ -2081,7 +2081,7 @@ class Tray:
         config["recentVideo"] = []
         config_store.save(config)
 
-        logger.info("clear_recent_media")
+        logger.info("清除最近播放清單")
 
 
     def add_media_menu_action(
@@ -2131,7 +2131,7 @@ class Tray:
 
         self.current_language_code = language_code
 
-        logger.info("set_language - %s", language_code)
+        logger.info("設定語言 - %s", language_code)
         self.restart()
 
 
@@ -2165,7 +2165,7 @@ class Tray:
             )
             return
 
-        logger.info("play_from_menu - play")
+        logger.info("從選單播放 - 播放")
 
 
     def add_media(self) -> None:
@@ -2375,7 +2375,7 @@ class Tray:
             return
 
         self.hardware_decoding = mode
-        logger.info("set_hardware_decoding - %s", mode)
+        logger.info("設定硬體解碼 - %s", mode)
         self.restart()
 
 
@@ -2509,7 +2509,7 @@ class Tray:
         self.shutdown()
 
         self.app.quit()
-        logger.info("exit")
+        logger.info("退出")
 
 
 def main() -> int:

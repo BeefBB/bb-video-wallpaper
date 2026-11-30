@@ -769,7 +769,7 @@ def is_any_fullscreen(wallpaper_hwnd: int) -> bool:
         )
 
         if has_fullscreen:
-            logger.debug("Fullscreen - %s - %s", hwnd, window_title)
+            logger.debug("偵測到全螢幕 - %s - %s", hwnd, window_title)
 
         return True
 
