@@ -129,8 +129,6 @@ bb-video-wallpaper/
 
 雙擊 `run.bat` 直接執行
 
-用 PowerShell 執行
-
 右鍵 `create-vlc-lite.ps1` , 點選 `用 PowerShell 執行` , 製作出 `VLC-lite\`,  
 然後雙擊 `build.bat` 編譯, 供後續 Inno Setup 打包使用
 
