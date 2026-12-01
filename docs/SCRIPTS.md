@@ -1,6 +1,6 @@
 # 專案腳本說明
 
-這份文件依準備環境, 日常開發, 測試與發佈的流程, 說明各腳本的用途及操作方式. 以下指令以 Windows PowerShell 為例, 工作目錄為專案根目錄
+這份文件說明準備環境, 日常開發與發佈時使用的腳本. 以下指令以 Windows PowerShell 為例, 工作目錄為專案根目錄
 
 ## 準備環境與啟動
 
@@ -82,58 +82,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\create-vlc-lite.ps1
 
 - 模組不反向匯入主程式, 匯入時不建立使用者資料夾或設定日誌. 路徑, 翻譯函式與進度及取消回呼由呼叫端傳入; Windows 的 Mutex, 桌面掛載與排程操作也只在呼叫相關函式時執行
 - Qt 元件共用主程式的 `QApplication`. 主程式負責桌布掛載, 媒體切換與退出時停止縮圖工作; 圖片及影片模組管理各自的內部子視窗, 預覽模組管理選單及縮圖顯示
-- 主程式先完成 VLC DLL 載入設定. 影片顯示與影片縮圖在實際使用時建立各自的 VLC 播放器, 其他模組測試可獨立執行
-- 主程式匯入時只定義函式與類別, 由 `main()` 初始化路徑, 資料夾, 日誌, VLC 與設定後啟動介面. 測試以 [app_loader.py](../tests/app_loader.py) 直接載入獨立的主程式模組, 再替換需要的執行環境或輸出物件
+- 主程式先完成 VLC DLL 載入設定. 影片顯示與影片縮圖在實際使用時建立各自的 VLC 播放器
+- 主程式匯入時只定義函式與類別, 由 `main()` 初始化路徑, 資料夾, 日誌, VLC 與設定後啟動介面
 
-日常修改後, 重新啟動程式並執行相關測試即可. 更動 VLC 時需重建精簡版, 準備發佈時則接著打包與製作安裝檔
-
-## 執行測試
-
-測試使用 Python 內建的 `unittest`, 在 Windows 與專案套件準備完成後執行:
-
-```powershell
-.\test.bat
-```
-
-[test.bat](../test.bat) 會切換到專案根目錄, 必要時建立虛擬環境並安裝套件, 再執行全部測試. 結束後會保留視窗方便查看結果, 並回傳測試的結束碼
-
-也可直接執行:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-只檢查一個範圍時, 可從下表選擇測試檔案單獨執行, 例如:
-
-```powershell
-.\.venv\Scripts\python.exe .\tests\test_media_import.py
-```
-
-### 測試範圍
-
-自動測試集中在 "讀碼難以發現" 且 "難以手動重現或在特定硬體才會出現錯誤" 的測試
-
-測試腳本                                                            | 檢查重點
----                                                                 | ---
-[test_app_lifecycle.py](../tests/test_app_lifecycle.py)             | 播放與匯入的延遲回呼, 重掛重試時保留進度, 跟隨同步, 重掛中拔除螢幕
-[test_media_import.py](../tests/test_media_import.py)               | 雜湊與複製期間鎖定來源, 複製部分內容後磁碟寫滿的清理
-[test_video_display.py](../tests/test_video_display.py)             | 真實 VLC 的載入中指令, 父視窗失效後的恢復, 停止與切換素材
-[test_windows_integration.py](../tests/test_windows_integration.py) | 掛載座標與 WorkerW 重建, 圖片原生子視窗重綁與釋放
-[test_thumbnails.py](../tests/test_thumbnails.py)                   | 縮圖工作排程與過期回呼, AV1 解碼與取消, 預設影像軌的輸出尺寸與像素
-
-Qt 測試共用 [app_loader.py](../tests/app_loader.py) 的 `QtTestCase`, 統一建立 `QApplication`, 並在個別案例清理後處理延後刪除. 新增 Qt 測試時沿用此基底, 避免先建立 `QCoreApplication` 使 GUI 測試依執行順序被跳過
-
-### 測試環境與執行影響
-
-一般測試使用暫存資料, 模擬 API 或隱藏的 Qt 元件, 不啟動桌布或改寫使用者設定. 預覽測試不移動實際滑鼠
-
-原生視窗測試只操作測試建立的視窗及程序. 桌面通知只送給測試視窗; 影片重掛測試會結束自己的畫面外父視窗程序, 確認 VLC 能恢復輸出. 這些測試不廣播訊息, 不重啟 Explorer, 不建立實際開機排程或改變使用者的桌面掛載
-
-影片顯示與影片縮圖測試另需專案內的 `VLC-lite/` 及 PATH 中的 `ffmpeg`. FFmpeg 用來產生測試短片, 影片播放與縮圖由 VLC 執行. 缺少 VLC-lite 或 FFmpeg 時, 這兩組影片案例會顯示 `skipped`. AV1 案例另需 FFmpeg 提供 `libaom-av1`
+日常修改後, 重新啟動程式並手動確認改動涉及的功能. 更動 VLC 時需重建精簡版
 
 ## 打包與發佈
 
-發佈順序為: 確認 VLC-lite 與測試結果, 使用 PyInstaller 打包, 再使用 Inno Setup 製作安裝檔
+發佈前, 使用 `VLC-lite/` 並手動確認改動正常運作, 再使用 PyInstaller 打包並以 Inno Setup 製作安裝檔
 
 ### 打包程式
 
@@ -203,4 +159,3 @@ ISCC.exe '.\installer\BB Video Wallpaper.iss'
 修改 VLC 精簡規則後, 安裝版本沒有更新  | 依序重新產生 VLC-lite, 打包程式, 編譯安裝檔
 打包完成但缺少語言或 VLC 檔案          | 檢查輸出目錄的實際內容與批次檔的複製輸出
 需要查看執行錯誤                       | 查看使用者資料目錄下的 `log/log.log`
-影片測試顯示 `skipped`                 | 依[測試環境與執行影響](#測試環境與執行影響)檢查必要工具與跳過原因
