@@ -525,7 +525,8 @@ class ConfigStore:
 
     def load(self, *, repair: bool=True) -> dict:
         """
-        讀取並驗證設定, JSON 解析失敗時嘗試修復標點, 無法修復時使用預設值
+        讀取並驗證設定, JSON 解析失敗時嘗試修復標點
+        內容無法修復或最外層不是物件時使用預設值
         存取錯誤向外傳遞
         """
 
@@ -545,6 +546,9 @@ class ConfigStore:
         except OSError:
             logger.exception("讀取 config 時發生錯誤")
             raise
+
+        else:
+            invalid = not isinstance(config, dict)
 
         config, _ = self.validate(config)
 
