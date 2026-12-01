@@ -9,12 +9,12 @@ import time
 import subprocess
 import logging
 from logging.handlers import RotatingFileHandler
-from typing import Literal, cast
+from typing import cast
 
 from win32con import WM_DESTROY
 
 from PySide6.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QFileDialog, QMessageBox, QProxyStyle
-from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, QThread, Signal
+from PySide6.QtCore import QByteArray, Qt, QTimer, QThread, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QFont, QImage, QImageReader, QPainter, QPixmap, QScreen, QCursor
 
 import bb_image_display
@@ -29,7 +29,7 @@ from thumbnails import (
     SUPPORTED_IMAGE_EXTENSIONS,
     SUPPORTED_MEDIA_EXTENSIONS,
     ImageCacheClearThread,
-    RayMode,
+    ThumbnailRequest,
     ThumbnailThread,
     cleanup_orphaned_thumbnails,
     get_ray_mode,
@@ -58,9 +58,6 @@ logger = logging.getLogger(__name__)
 
 # 啟動時等待桌面逾時
 DESKTOP_READY_TIMEOUT_SECONDS = 120
-
-
-BackgroundImageKey = tuple[Literal["blur"], None] | tuple[RayMode, QSize]
 
 
 # 由啟動流程設定的路徑
@@ -451,8 +448,7 @@ class Wallpaper(QWidget):
 
         # 正在退出
         self.is_exiting = False
-        # 目前套用的背景圖片識別鍵
-        self.background_image_key: BackgroundImageKey | None = None
+        self.applied_background: ThumbnailRequest | None = None
         # 監聽螢幕亮滅的事件
         self.power_notify = None
         # 不掛在桌布視窗或 Explorer 之下的獨立頂層 HWND
@@ -896,7 +892,7 @@ class Wallpaper(QWidget):
             self.instance_image.close()
 
         self.current_media = path
-        if self.background_image_key is not None:
+        if self.applied_background is not None:
             self.set_background_image(None)
         self.apply_scaling()
         logger.info("設定播放的媒體檔案 - %s", path)
@@ -927,42 +923,47 @@ class Wallpaper(QWidget):
 
         media_path = self.current_media.relative_to(MEDIA_DIR).as_posix()
         self.scaling_mode = get_scaling_mode(config, media_path, self.get_orientation())
-        background = config.get("backgroundColor", {}).get(media_path, "#000000")
-        if (
-            self.background_image_key is not None and
-            self.background_image_key != self.get_background_image_key(background)
-        ):
+        background = config.get("backgroundColor", {}).get(media_path)
+        if self.applied_background is not None and self.applied_background != self.get_background_request(config):
             self.set_background_image(None)
-        color = "#000000" if background in ("blur", "ray1", "ray2") else background
+        color = "#000000" if background in (None, "blur", "ray1", "ray2") else background
         self.instance_image.set_scaling(self.scaling_mode, color)
         self.instance_video.set_scaling(self.scaling_mode, color)
 
 
-    def get_background_image_key(self, background: str | None) -> BackgroundImageKey | None:
+    def get_background_request(self, config: dict) -> ThumbnailRequest | None:
         """
-        取得桌布應套用的背景圖片識別鍵, 無須背景圖片或無法取得光暈尺寸時回傳 None
+        取得目前素材及螢幕需要的取色縮圖或背景圖片
         """
 
-        if self.scaling_mode != "fit" or self.current_media is None:
+        path = self.current_media
+        if self.is_exiting or path is None:
+            return None
+        media_path = path.relative_to(MEDIA_DIR).as_posix()
+        if get_scaling_mode(config, media_path, self.get_orientation()) != "fit":
             return None
 
+        background = config.get("backgroundColor", {}).get(media_path)
+        if background is None:
+            return ThumbnailRequest(path, "thumbnail_orig", preview_size=3)
         if background == "blur":
-            return "blur", None
+            return ThumbnailRequest(path, "background_blur")
 
-        ray_mode = get_ray_mode(self.current_media, background)
+        ray_mode = get_ray_mode(path, background)
         if ray_mode is not None:
             screen_size = screen_pixel_size(self.target_screen)
             if screen_size is not None:
-                return ray_mode, screen_size
+                return ThumbnailRequest(path, "background_ray", screen_size=screen_size.toTuple(), ray_mode=ray_mode)
 
         return None
 
 
-    def set_background_image(self, image: QImage | None, key: BackgroundImageKey | None = None) -> None:
+    def set_background_image(self, image: QImage | None, request: ThumbnailRequest | None = None) -> None:
 
-        self.instance_image.set_background_image(image, includes_foreground=key is not None and key[0] != "blur")
-        self.instance_video.set_background_image(image if key == ("blur", None) else None)
-        self.background_image_key = key
+        kind = request.kind if request is not None else None
+        self.instance_image.set_background_image(image, includes_foreground=kind == "background_ray")
+        self.instance_video.set_background_image(image if kind == "background_blur" else None)
+        self.applied_background = request
 
 
     def select_media(self, path: Path) -> None:
@@ -1081,7 +1082,7 @@ class Wallpaper(QWidget):
             ("解除影片訊號", "instance_video", lambda: self.instance_video.playback_started.disconnect(self.playback_started)),
         ]
 
-        if self.background_image_key is not None:
+        if self.applied_background is not None:
             steps.append(("清除背景圖片", None, lambda: self.set_background_image(None)))
         if desktop_events is not None:
             steps.extend([
@@ -1162,9 +1163,8 @@ class Tray:
 
         # 處理縮圖生成的背景執行緒
         self.thumbnail_thread = ThumbnailThread(MEDIA_DIR, THUMBNAIL_DIR)
-        self.thumbnail_thread.thumbnail_ready.connect(self.apply_background_color, Qt.ConnectionType.QueuedConnection)
-        self.thumbnail_thread.background_ready.connect(self.apply_background_image, Qt.ConnectionType.QueuedConnection)
-        self.thumbnail_thread.ray_background_ready.connect(self.apply_ray_background, Qt.ConnectionType.QueuedConnection)
+        self.thumbnail_thread.image_ready.connect(self.apply_background, Qt.ConnectionType.QueuedConnection)
+        self.background_requests: set[ThumbnailRequest] = set()
 
         # 清除圖片快取的背景執行緒
         self.image_cache_clear_thread = ImageCacheClearThread(THUMBNAIL_DIR)
@@ -1441,6 +1441,7 @@ class Tray:
         wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
         wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         wallpaper.reattach_finished.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
+        screen.logicalDotsPerInchChanged.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
 
         for signal in (wallpaper.playback_started, wallpaper.reattach_finished):
             signal.connect(
@@ -1836,6 +1837,9 @@ class Tray:
             if target.current_media == path:
                 target.apply_scaling(config)
 
+        for menu in (self.media_menu, *self.screen_menus.values()):
+            menu.set_display_config(config)
+
         self.request_backgrounds()
 
 
@@ -1869,15 +1873,14 @@ class Tray:
 
 
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.display_config = config
+            menu.set_display_config(config)
 
 
         for target in self.wallpapers.values():
-            if target.current_media == path and (color is not None or target.background_image_key is not None):
+            if target.current_media == path and (color is not None or target.applied_background is not None):
                 target.apply_scaling(config)
 
-        if color in (None, "blur", "ray1", "ray2"):
-            self.request_backgrounds()
+        self.request_backgrounds()
 
 
     def request_backgrounds(self) -> None:
@@ -1889,89 +1892,48 @@ class Tray:
             return
 
         config = config_store.load()
-        colors = config.get("backgroundColor", {})
-
+        requests = []
         for wallpaper in self.wallpapers.values():
+            request = wallpaper.get_background_request(config)
+            if request is not None and request != wallpaper.applied_background:
+                requests.append(request)
 
-            path = wallpaper.current_media
-            if wallpaper.is_exiting or wallpaper.scaling_mode != "fit" or path is None:
-                continue
-
-            background = colors.get(path.relative_to(MEDIA_DIR).as_posix())
-            if background is None:
-                self.thumbnail_thread.request(path, "thumbnail_orig", preview_size=3)
-                continue
-
-            key = wallpaper.get_background_image_key(background)
-            if key is None or key == wallpaper.background_image_key:
-                continue
-            if key[0] == "blur":
-                self.thumbnail_thread.request(path, "background_blur")
-            else:
-                ray_mode, screen_size = key
-                self.thumbnail_thread.request(
-                    path, "background_ray", screen_size=screen_size.toTuple(), ray_mode=ray_mode
-                )
+        self.background_requests = set(requests)
+        self.thumbnail_thread.request(*requests)
 
 
-    def apply_ray_background(
-        self, media_path: str, screen_size: QSize, ray_mode: RayMode, image: QImage
-    ) -> None:
-
-        if image.size() == screen_size:
-            self.apply_background_image(media_path, image, (ray_mode, screen_size))
-
-
-    def apply_background_image(self, media_path: str, image: QImage, key: BackgroundImageKey = ("blur", None)) -> None:
+    def apply_background(self, request: ThumbnailRequest, image: QImage) -> None:
         """
-        只更新素材, 背景模式與尺寸仍相符的螢幕
+        只將成品套用至仍需要該請求的桌布
         """
 
-        if self.is_exiting or image.isNull():
+        if self.is_exiting or request not in self.background_requests or image.isNull():
             return
 
-        path = Path(media_path)
-        media_key = path.relative_to(MEDIA_DIR).as_posix()
-        background = config_store.load().get("backgroundColor", {}).get(media_key)
-        if background != key[0]:
-            return
-
-        for wallpaper in self.wallpapers.values():
-            if (
-                not wallpaper.is_exiting and wallpaper.current_media == path and
-                wallpaper.get_background_image_key(background) == key
-            ):
-                wallpaper.set_background_image(image, key)
-
-
-    def apply_background_color(self, media_path: str, image: QImage) -> None:
-        """
-        從縮圖取得平均色, 保存並套用為背景色
-        """
-
-        if self.is_exiting or image.isNull():
-            return
-
-        path = Path(media_path)
-        targets = [w for w in self.wallpapers.values() if not w.is_exiting and w.current_media == path]
-        if not any(w.scaling_mode == "fit" for w in targets):
-            return
-
+        self.background_requests.discard(request)
         config = config_store.load()
-        colors = config.setdefault("backgroundColor", {})
-        key = path.relative_to(MEDIA_DIR).as_posix()
-        if key in colors:
+        # 媒體變更與重掛訊號可能仍在 Qt 佇列中, 套用前依目前螢幕重新取得請求
+        targets = [w for w in self.wallpapers.values() if w.get_background_request(config) == request]
+        if not targets:
             return
 
+        if request.kind != "thumbnail_orig":
+            for wallpaper in targets:
+                wallpaper.set_background_image(image, request)
+            return
+
+        colors = config.setdefault("backgroundColor", {})
+        key = request.path.relative_to(MEDIA_DIR).as_posix()
         color = image.scaled(1, 1, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         colors[key] = color.pixelColor(0, 0).name()
         if not config_store.save(config):
             return
 
-        for wallpaper in targets:
-            wallpaper.apply_scaling(config)
+        for wallpaper in self.wallpapers.values():
+            if wallpaper.current_media == request.path:
+                wallpaper.apply_scaling(config)
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.display_config = config
+            menu.set_display_config(config)
 
 
     def add_follow_menu(self, menu: QMenu, screen_id: str) -> None:
@@ -2047,7 +2009,7 @@ class Tray:
         menu.target_screen = wallpaper.target_screen if wallpaper is not None else None
 
         config = config_store.load()
-        menu.display_config = config
+        menu.set_display_config(config)
         recent = config["recentVideo"][:config["recentDisplayCount"]]
 
         for media_path in recent:
@@ -2269,7 +2231,7 @@ class Tray:
 
             if self.preview_size > 0:
                 for destination in dict.fromkeys(worker.destinations):
-                    self.thumbnail_thread.request(destination, "thumbnail_orig", preview_size=self.preview_size)
+                    self.thumbnail_thread.request(ThumbnailRequest(destination, "thumbnail_orig", self.preview_size))
 
             if not worker.cancelled and worker.destination is not None:
                 config_store.remember_recent(worker.destination)

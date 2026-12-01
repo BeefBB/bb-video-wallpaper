@@ -6,12 +6,12 @@
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QToolTip, QWidget
-from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot
+from PySide6.QtCore import QEasingCurve, QEvent, QMetaObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QImage, QPainter, QPixmap, QScreen
 
 from config import get_scaling_mode
 from display_painting import fit_image_rect
-from thumbnails import ThumbnailThread, get_ray_mode
+from thumbnails import ThumbnailRequest, ThumbnailThread, get_ray_mode
 from windows_integration import screen_pixel_size
 
 
@@ -54,16 +54,16 @@ class MediaPreviewMenu(QMenu):
         self.loading_image_path = loading_image_path
         self.preview_mode = False
         self.preview_action: QAction | None = None
-        self.blurred_thumbnail: QImage | None = None
-        self.ray_thumbnail: QImage | None = None
+        self.preview_requests: tuple[ThumbnailRequest, ...] = ()
+        self.displayed_request: ThumbnailRequest | None = None
+        self.preview_screen: QScreen | None = None
+        self.screen_connections: list[QMetaObject.Connection] = []
 
         self.thumbnail_thread: ThumbnailThread = (
             thumbnail_thread if thumbnail_thread is not None
             else ThumbnailThread(media_dir, thumbnail_dir, self)
         )
-        self.thumbnail_thread.thumbnail_ready.connect(self.update_preview)
-        self.thumbnail_thread.blurred_thumbnail_ready.connect(self.update_blurred_preview)
-        self.thumbnail_thread.ray_thumbnail_ready.connect(self.update_ray_preview)
+        self.thumbnail_thread.image_ready.connect(self.update_preview)
 
         # 首次懸停達設定時間後顯示預覽
         self.preview_timer = QTimer(self)
@@ -173,6 +173,9 @@ class MediaPreviewMenu(QMenu):
         self.preview_timer.stop()
         self.preview_animation.stop()
         self.preview_action = None
+        self.preview_requests = ()
+        self.displayed_request = None
+        self._watch_preview_screen(None)
         self.preview.hide()
 
         if self.preview_mode and not self.reset_timer.isActive():
@@ -181,16 +184,32 @@ class MediaPreviewMenu(QMenu):
 
     def reset_preview(self) -> None:
 
-        self.preview_timer.stop()
+        self.leave_preview()
         self.reset_timer.stop()
-        self.preview_animation.stop()
-        self.preview_action = None
         self.preview_pixmap = QPixmap()
-        self.blurred_thumbnail = None
-        self.ray_thumbnail = None
         self.preview_mode = False
-        self.preview.hide()
         self.preview.clear()
+
+
+    def _watch_preview_screen(self, screen: QScreen | None) -> None:
+
+        if screen is self.preview_screen:
+            return
+
+        for connection in self.screen_connections:
+            self.disconnect(connection)
+        self.screen_connections.clear()
+        self.preview_screen = screen
+        if screen is not None:
+            for signal in (screen.geometryChanged, screen.logicalDotsPerInchChanged):
+                self.screen_connections.append(signal.connect(self.show_preview))
+
+
+    def set_display_config(self, config: dict) -> None:
+
+        self.display_config = config
+        if self.preview_mode:
+            self.show_preview()
 
 
     def _display_options(self, path: Path, screen: QScreen) -> tuple[str, str | None]:
@@ -215,112 +234,63 @@ class MediaPreviewMenu(QMenu):
         ):
             return
 
-        # 切換項目時先換成載入圖片, 不保留上一個項目的縮圖
-        self.blurred_thumbnail = None
-        self.ray_thumbnail = None
-        self.preview_pixmap = self.loading_pixmap
-        self.display_preview()
-
         path = Path(action.data())
-        screen = self.target_screen or QApplication.screenAt(cursor) or self.screen()
-        mode, background = self._display_options(path, screen)
-        ray_mode = get_ray_mode(path, background)
-        if mode == "fit" and ray_mode is not None:
-            screen_size = screen_pixel_size(screen)
-            if screen_size is not None:
-                self.thumbnail_thread.request(
-                    path, "thumbnail_ray", preview_size=self.preview_size,
-                    screen_size=screen_size.toTuple(), ray_mode=ray_mode, priority=True
-                )
-                return
-
-        if mode == "fit" and background == "blur":
-            screen_size = screen_pixel_size(screen) or screen.geometry().size()
-            self.thumbnail_thread.request(
-                path, "thumbnail_orig", "thumbnail_blur", preview_size=self.preview_size,
-                screen_size=screen_size.toTuple(), priority=True
-            )
-        else:
-            self.thumbnail_thread.request(path, "thumbnail_orig", preview_size=self.preview_size, priority=True)
+        screen = QApplication.screenAt(cursor) or self.screen()
+        target_screen = self.target_screen or screen
+        self._watch_preview_screen(target_screen)
+        mode, background = self._display_options(path, target_screen)
+        requests = self._get_preview_requests(path, target_screen, mode, background)
+        if requests != self.preview_requests:
+            # 切換成品時先換成載入圖片, 不保留上一個項目的縮圖
+            self.preview_requests = requests
+            self.displayed_request = None
+            self.preview_pixmap = self.loading_pixmap
+            self.thumbnail_thread.request(*requests, priority=True)
+        self.display_preview(action, screen, target_screen, mode, background)
 
 
-    def _matches_preview(self, media_path: str, preview_size: int) -> bool:
+    def _get_preview_requests(
+        self, path: Path, screen: QScreen, mode: str, background: str | None
+    ) -> tuple[ThumbnailRequest, ...]:
 
-        action = self.preview_action
-        return (
-            self.preview_mode and action is not None and preview_size == self.preview_size and
-            Path(action.data()) == Path(media_path)
-        )
+        original = ThumbnailRequest(path, "thumbnail_orig", self.preview_size)
+        if mode == "fit":
+            if background == "blur":
+                size = screen_pixel_size(screen) or screen.geometry().size()
+                return original, ThumbnailRequest(path, "thumbnail_blur", self.preview_size, size.toTuple())
+
+            ray_mode = get_ray_mode(path, background)
+            if ray_mode is not None:
+                size = screen_pixel_size(screen)
+                if size is not None:
+                    return (ThumbnailRequest(path, "thumbnail_ray", self.preview_size, size.toTuple(), ray_mode),)
+
+        return (original,)
 
 
-    @Slot(str, QImage, int)
-    def update_preview(self, media_path: str, image: QImage, preview_size: int) -> None:
+    @Slot(object, QImage)
+    def update_preview(self, request: ThumbnailRequest, image: QImage) -> None:
 
-        if image.isNull() or not self._matches_preview(media_path, preview_size):
+        if request not in self.preview_requests or image.isNull():
             return
 
-        # 背景只傳遞 QImage, QPixmap 在主執行緒建立
+        # 合成圖已顯示時, 晚到的普通縮圖不能蓋回去
+        if self.displayed_request is not None and request != self.preview_requests[-1]:
+            return
+
+        self.displayed_request = request
         self.preview_pixmap = QPixmap.fromImage(image)
-        self.display_preview()
+        self.show_preview()
 
 
-    @Slot(str, int, QSize, QImage)
-    def update_blurred_preview(self, media_path: str, preview_size: int, screen_size: QSize, image: QImage) -> None:
-
-        if image.isNull() or not self._matches_preview(media_path, preview_size):
-            return
-
-        screen = self.target_screen or QApplication.screenAt(QCursor.pos()) or self.screen()
-        if self._display_options(Path(media_path), screen) != ("fit", "blur"):
-            return
-        if (screen_pixel_size(screen) or screen.geometry().size()) != screen_size:
-            return
-
-        self.blurred_thumbnail = image
-        self.display_preview()
-
-
-    @Slot(str, int, QSize, str, QImage)
-    def update_ray_preview(
-        self, media_path: str, preview_size: int, screen_size: QSize, ray_mode: str, image: QImage
+    def display_preview(
+        self, action: QAction, screen: QScreen, target_screen: QScreen, mode: str, background: str | None
     ) -> None:
 
-        if image.isNull() or not self._matches_preview(media_path, preview_size):
-            return
-
-        path = Path(media_path)
-        screen = self.target_screen or QApplication.screenAt(QCursor.pos()) or self.screen()
-        mode, background = self._display_options(path, screen)
-        if mode != "fit" or get_ray_mode(path, background) != ray_mode:
-            return
-
-        current_size = screen_pixel_size(screen)
-        if current_size is None:
-            self.thumbnail_thread.request(path, "thumbnail_orig", preview_size=preview_size, priority=True)
-        elif current_size == screen_size:
-            self.ray_thumbnail = image
-            self.display_preview()
-
-
-    def display_preview(self) -> None:
-
-        action = self.preview_action
-        cursor = QCursor.pos()
-
-        if (
-            not self.isVisible() or
-            action is None or
-            self.actionAt(self.mapFromGlobal(cursor)) != action or
-            self.preview_pixmap.isNull()
-        ):
-            return
-
         # 比例依目標螢幕, 尺寸與位置限制依選單所在螢幕
-        screen = QApplication.screenAt(cursor) or self.screen()
         available = screen.availableGeometry()
         preview_width = self.preview_size * 100
 
-        target_screen = self.target_screen or screen
         size = target_screen.geometry().size().scaled(
             min(preview_width, max(1, available.width() - 8)),
             min(preview_width, max(1, available.height() - 8)),
@@ -328,25 +298,16 @@ class MediaPreviewMenu(QMenu):
         )
         size = QSize(max(1, size.width()), max(1, size.height()))
 
-        mode, background = "fill", None
-        composite = None
-
-        if (
-            self.ray_thumbnail is not None or self.blurred_thumbnail is not None or
-            self.preview_pixmap.cacheKey() != self.loading_pixmap.cacheKey()
-        ):
-
-            mode, background = self._display_options(Path(action.data()), target_screen)
-            if mode == "fit":
-                if background in ("ray1", "ray2"):
-                    composite = self.ray_thumbnail
-                elif background == "blur":
-                    composite = self.blurred_thumbnail
-                elif background is None:
-                    average = self.preview_pixmap.toImage().scaled(
-                        1, 1, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
-                    )
-                    background = average.pixelColor(0, 0).name()
+        if self.displayed_request is None:
+            mode, background = "fill", None
+        elif self.displayed_request.kind != "thumbnail_orig":
+            # 合成圖已包含依目標螢幕比例繪製的前景與背景
+            mode = "stretch"
+        elif mode == "fit" and background is None:
+            average = self.preview_pixmap.toImage().scaled(
+                1, 1, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+            )
+            background = average.pixelColor(0, 0).name()
 
         source = QRectF(self.preview_pixmap.rect())
         bounds = QRectF(0, 0, size.width(), size.height())
@@ -365,10 +326,7 @@ class MediaPreviewMenu(QMenu):
         pixmap.fill(QColor("#000000" if background in (None, "blur", "ray1", "ray2") else background))
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        if composite is not None:
-            painter.drawImage(bounds, composite, QRectF(composite.rect()))
-        else:
-            painter.drawPixmap(destination, self.preview_pixmap, source)
+        painter.drawPixmap(destination, self.preview_pixmap, source)
         painter.end()
 
         self.preview.setPixmap(pixmap)
