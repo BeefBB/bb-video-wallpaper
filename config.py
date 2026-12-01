@@ -523,7 +523,7 @@ class ConfigStore:
         self.save(config)
 
 
-    def load(self) -> dict:
+    def load(self, *, repair: bool=True) -> dict:
         """
         讀取並驗證設定, JSON 解析失敗時嘗試修復標點, 無法修復時使用預設值
         存取錯誤向外傳遞
@@ -548,7 +548,7 @@ class ConfigStore:
 
         config, _ = self.validate(config)
 
-        if invalid:
+        if repair and invalid:
 
             timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -605,7 +605,7 @@ class ConfigStore:
 
     def load_language(self) -> dict:
 
-        language_code = self.load()["language"]
+        language_code = self.load(repair=False)["language"]
         path = self.lang_dir / f"{language_code}.json"
         if not path.is_file():
             path = self.lang_dir / "zh-TW.json"
