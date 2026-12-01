@@ -113,7 +113,11 @@ class MediaPreviewMenu(QMenu):
 
             action = self.actionAt(event.pos())
             # 空提示會回退到項目文字, 因此直接略過未截斷項目的提示事件
-            if action is None or action.data() is None or action.text() == action.toolTip():
+            if (
+                action is None or
+                action.data() is None or
+                action.text() == action.toolTip().replace("&", "&&")
+            ):
                 QToolTip.hideText()
                 return True
 
@@ -181,10 +185,12 @@ class MediaPreviewMenu(QMenu):
         self.reset_timer.stop()
         self.preview_animation.stop()
         self.preview_action = None
+        self.preview_pixmap = QPixmap()
         self.blurred_thumbnail = None
         self.ray_thumbnail = None
         self.preview_mode = False
         self.preview.hide()
+        self.preview.clear()
 
 
     def _display_options(self, path: Path, screen: QScreen) -> tuple[str, str | None]:

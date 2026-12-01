@@ -1,3 +1,5 @@
+<img src="../assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB 動画壁紙
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | 日本語 | [한국어](README.ko.md) | [English](README.en.md)**
@@ -12,7 +14,7 @@
 
 ### スクリーンショット
 
-![スクリーンショット](../assets/screenshot.png)
+<p align="center"><img src="../assets/screenshot.ja.png" alt="スクリーンショット"></p>
 
 # ダウンロード
 
@@ -30,6 +32,52 @@
 
 > 「履歴をクリア」は現在の壁紙を残して最近の使用履歴を消去します。ファイルは削除されません。  
 
+## Q & A
+
+- 画像も壁紙にできますか？
+  - はい。**BB 動画壁紙**は画像にも対応しています。
+- 音声は再生できますか？
+  - 動画は常にミュートで再生されます。
+- 対応している形式は何ですか？
+  - 動画は `.mp4`、`.mkv`、`.webm`、`.mov`、`.avi` に対応しています。
+  - 画像は `.jpg`、`.jpeg`、`.png`、`.bmp`、`.webp` に対応しています。
+- 動画を削除するにはどうすればよいですか？
+  - メニューから直接動画を削除することはできません。「動画フォルダーを開く」を選び、動画ファイルを手動で削除してください。
+- 動画を追加しても壁紙が切り替わらないのはなぜですか？
+  - モニターが 1 台の場合は、ファイルを 1 つだけインポートしたときに自動で適用されます。
+  - モニターが複数ある場合は、動画フォルダーに対応する動画や画像が一つもない状態で、ファイルを 1 つだけインポートしたときに自動で適用されます。
+  - それ以外の場合は、「動画を選択」または各モニターのメニューから手動で適用できます。
+- 2 台のモニターに別々の壁紙を設定できますか？
+  - はい。システムトレイの各モニターのメニューから、それぞれの壁紙を選択できます。
+  - 一方の壁紙をもう一方に合わせて切り替えるには、そのモニターのメニューで「モニターに追従」を選び、追従先のモニターを選択します。
+- 動画がときどき一時停止するのはなぜですか？
+  - 一部の自動一時停止オプションは、初期設定で有効になっています。
+  - 「オプション」>「自動一時停止」で確認できます。
+- 壁紙の端が切れるのはなぜですか？
+  - 既定の「画面を埋める」では、壁紙を中央に配置し、画面全体を覆うように端を切り取ります。
+  - 「拡大縮小モード」のほかの設定をお試しください。
+- 複数のファイルを一度にインポートできますか？
+  - はい。「動画を追加」で複数の動画や画像を選択できます。
+- 複数のファイルをインポートする場合、サイズの上限はありますか？
+  - 複数ファイルをまとめてインポートする場合、合計サイズの既定の上限は 30 GiB です。ファイルを 1 つだけインポートする場合、合計サイズの制限はありません。
+- 複数のファイルをインポート中に「インポートをキャンセル」を選ぶと、インポート済みのファイルはどうなりますか？
+  - インポートが完了したファイルはそのまま残り、引き続きメニューから選択できます。
+- 壁紙の項目にマウスを合わせたときに表示されるプレビューを無効にできますか？
+  - はい。「オプション」>「プレビューサイズ」で「プレビューを無効化」を選択してください。
+- 動画の画面が真っ黒になったり、再生が途切れたりする場合はどうすればいいですか？
+  - 「詳細設定」>「ハードウェアデコード (自動で再起動します)」で別のモードをお試しください。
+- 壁紙のファイルはどこに保存されますか？
+  - システムトレイから「動画フォルダーを開く」を選ぶと、壁紙のファイルを確認できます。
+  - すべてのデータファイルは `%LOCALAPPDATA%\BB\BB Video Wallpaper\` に保存されます。
+- アンインストール後も、インポートした壁紙は残りますか？
+  - はい。データファイルは `%LOCALAPPDATA%\BB\BB Video Wallpaper\` に残ります。
+
+## 詳細な使い方
+
+**BB 動画壁紙**のデフォルト値の多くは変更できます。\
+「詳細設定」>「設定ファイルを開く」を選ぶか、`%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json` を直接開きます。\
+下記の[デフォルト値](#デフォルト値)を参照してください。
+
 ## ログ
 
 問題が発生した場合は、`%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log` を確認してください。  
@@ -40,16 +88,25 @@
 ## 必要なもの
 
 - [VLC](https://www.videolan.org/)
+- [Inno Setup](https://jrsoftware.org/inno-setup)
 
-### `VLC` を適切な場所に配置
+## 初回の準備
 
-```text
+1. リポジトリをクローンする
+
+```bash
+git clone https://github.com/BeefBB/bb-video-wallpaper.git
+```
+
+2. `VLC\` フォルダーをプロジェクトにコピーし、その中の `libvlc.dll` もプロジェクトのルートにコピーする
+
+```
 bb-video-wallpaper/
  ├─ icon/
  │   └─ bb-video-wallpaper.ico
  ├─ lang/
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
@@ -64,17 +121,42 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll
+ ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
-## 実行
+## 実行（.bat を使用）
+
+`run.bat` をダブルクリックすると起動します。
+
+`create-vlc-lite.ps1` を右クリックし、「PowerShell で実行」を選択して `VLC-lite\` を作成します。\
+次に、`build.bat` をダブルクリックし、Inno Setup でパッケージ化するアプリをビルドします。
+
+> `create-vlc-lite.ps1` を実行すると、既存の `VLC-lite\` フォルダーは削除されます。
+
+## 実行（手動）
+
+```bash
+cd bb-video-wallpaper
+```
+
+仮想環境を作成する
 
 ```bash
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+アプリを直接実行する
+
+> 管理者権限が必要です。
+
+```bash
+py bb-video-wallpaper.py
+```
+
+アプリをビルドする
 
 ```bash
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
@@ -84,7 +166,7 @@ pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wa
 その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。  
 以下のような構成になります。  
 
-```text
+```
 Folder/
  ├─ _internal/
  │   └─ ...
@@ -98,6 +180,10 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+## インストーラーの作成
+
+アプリをビルドしてから、Inno Setup で `installer/BB Video Wallpaper.iss` を開き、「Compile」を選択します。
 
 ## デフォルト値
 

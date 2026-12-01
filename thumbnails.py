@@ -20,7 +20,7 @@ from typing import Literal
 from uuid import UUID
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QImage, QImageReader, QImageWriter, QPainter
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
 
 from display_painting import draw_cover_image, fit_image_rect
 
@@ -147,15 +147,15 @@ def _get_video_frame_sizes(media, cancelled: Callable[[], bool]) -> dict[int, tu
 
     import vlc
 
-    # python-vlc 在類別外動態建立列舉成員, 以 getattr 讀取這些執行期屬性
-    if media.parse_with_options(getattr(vlc.MediaParseFlag, "local"), 5000) == -1:
+    # python-vlc 在類別外動態建立列舉成員
+    if media.parse_with_options(vlc.MediaParseFlag.local, 5000) == -1:  # type: ignore
         raise RuntimeError("無法解析影片資訊")
 
     deadline = time.monotonic() + 5
 
     try:
 
-        while media.get_parsed_status() != getattr(vlc.MediaParsedStatus, "done"):
+        while media.get_parsed_status() != vlc.MediaParsedStatus.done:  # type: ignore
 
             if cancelled():
                 raise InterruptedError("縮圖工作已取消")
@@ -164,9 +164,7 @@ def _get_video_frame_sizes(media, cancelled: Callable[[], bool]) -> dict[int, tu
                 raise TimeoutError("解析影片資訊逾時")
 
             if media.get_parsed_status() in (
-                getattr(vlc.MediaParsedStatus, "failed"),
-                getattr(vlc.MediaParsedStatus, "skipped"),
-                getattr(vlc.MediaParsedStatus, "timeout"),
+                vlc.MediaParsedStatus.failed, vlc.MediaParsedStatus.skipped, vlc.MediaParsedStatus.timeout  # type: ignore
             ):
                 raise RuntimeError("無法解析影片資訊")
 
@@ -188,7 +186,7 @@ def _get_video_frame_sizes(media, cancelled: Callable[[], bool]) -> dict[int, tu
 
             track = track_array[index].contents
 
-            if track.type != getattr(vlc.TrackType, "video") or not track.audio:
+            if track.type != vlc.TrackType.video or not track.audio:  # type: ignore
                 continue
 
             # LibVLC 的 audio/video 共用 union; python-vlc 將它們展開成獨立欄位,
@@ -204,10 +202,8 @@ def _get_video_frame_sizes(media, cancelled: Callable[[], bool]) -> dict[int, tu
                 width = width * video.sar_num / video.sar_den
 
             if video.orientation in (
-                getattr(vlc.VideoOrient, "left_top"),
-                getattr(vlc.VideoOrient, "left_bottom"),
-                getattr(vlc.VideoOrient, "right_top"),
-                getattr(vlc.VideoOrient, "right_bottom"),
+                vlc.VideoOrient.left_top, vlc.VideoOrient.left_bottom,  # type: ignore
+                vlc.VideoOrient.right_top, vlc.VideoOrient.right_bottom  # type: ignore
             ):
                 width, height = height, width
 
@@ -379,11 +375,7 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
             if time.monotonic() >= deadline:
                 raise TimeoutError("擷取影片縮圖逾時")
 
-            if player.get_state() in (
-                getattr(vlc.State, "Error"),
-                getattr(vlc.State, "Ended"),
-                getattr(vlc.State, "Stopped"),
-            ):
+            if player.get_state() in (vlc.State.Error, vlc.State.Ended, vlc.State.Stopped):  # type: ignore
                 raise RuntimeError("影片沒有可用的畫面")
 
             if frame_size is None:
@@ -802,7 +794,7 @@ def _save_cache_png(
     with tempfile.NamedTemporaryFile(
         dir=destination.parent,
         prefix=".thumbnail-",
-        suffix=".tmp",
+        suffix=".bbtmp",
         delete=False
     ) as temp:
         temp_path = Path(temp.name)
@@ -810,14 +802,8 @@ def _save_cache_png(
 
     try:
 
-        writer = QImageWriter(str(temp_path), b"PNG")
-
-        try:
-            if not writer.write(image):
-                raise OSError("無法儲存縮圖")
-
-        finally:
-            writer.device().close()
+        if not image.save(str(temp_path), "PNG"):  # type: ignore
+            raise OSError("無法儲存縮圖")
 
         current_stat = source.stat()
         if (
@@ -1019,6 +1005,9 @@ class ThumbnailThread(QThread):
                     self.blurred_thumbnail_ready.emit(str(path), preview_size, QSize(*screen_size), image)
                 elif kind == "thumbnail_orig" and preview_size is not None:
                     self.thumbnail_ready.emit(str(path), image, preview_size)
+
+            # 進入等待前釋放工作執行緒持有的圖片
+            del image
 
 
     def stop(self) -> None:

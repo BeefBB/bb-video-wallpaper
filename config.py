@@ -9,6 +9,7 @@ import logging
 import os
 import re
 from configparser import ConfigParser, Error as ConfigParserError
+from datetime import datetime
 from pathlib import Path
 
 from screen_follow import FollowGraph, valid_screen_id
@@ -522,11 +523,14 @@ class ConfigStore:
         self.save(config)
 
 
-    def load(self) -> dict:
+    def load(self, *, repair: bool=True) -> dict:
         """
-        讀取並驗證設定, JSON 解析失敗時嘗試修復標點, 無法修復時使用預設值
+        讀取並驗證設定, JSON 解析失敗時嘗試修復標點
+        內容無法修復或最外層不是物件時使用預設值
         存取錯誤向外傳遞
         """
+
+        invalid = False
 
         try:
             config = self._read_config()
@@ -536,13 +540,37 @@ class ConfigStore:
 
         except ValueError:
             config = {}
+            invalid = True
             logger.exception("設定檔內容無法修復, 使用預設設定")
 
         except OSError:
             logger.exception("讀取 config 時發生錯誤")
             raise
 
+        else:
+            invalid = not isinstance(config, dict)
+
         config, _ = self.validate(config)
+
+        if repair and invalid:
+
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+
+            # 同一秒的一樣(根本不會有人會在一秒內改壞兩次)
+            backup_path = self.config_path.with_suffix(f".invalid-{timestamp}{self.config_path.suffix}")
+
+            try:
+                self.config_path.rename(backup_path)
+                logger.warning("已將損壞的設定檔移至 %s", backup_path)
+
+            except FileExistsError:
+                pass
+
+            except OSError:
+                logger.exception("無法將損壞的設定檔移至 %s", backup_path)
+                raise
+
+            self.save(config)
 
         return config
 
@@ -581,7 +609,7 @@ class ConfigStore:
 
     def load_language(self) -> dict:
 
-        language_code = self.load()["language"]
+        language_code = self.load(repair=False)["language"]
         path = self.lang_dir / f"{language_code}.json"
         if not path.is_file():
             path = self.lang_dir / "zh-TW.json"

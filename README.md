@@ -1,3 +1,5 @@
+<img src="./assets/logo.svg" width="60px" height="60px" align="right">
+
 # BB 影片桌布
 
 **繁體中文 | [简体中文](docs/README.cn.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [English](docs/README.en.md)**
@@ -12,7 +14,7 @@
 
 ### 截圖
 
-![截圖](./assets/screenshot.png)
+<p align="center"><img src="./assets/screenshot.png" alt="截圖"></p>
 
 # 下載
 
@@ -30,6 +32,52 @@
 
 > "清除紀錄" 會清除最近使用紀錄並保留目前桌布, 不會刪除檔案  
 
+## Q & A
+
+- 可以放圖片嗎?
+  - 可以 (對, 雖然名字是 **BB 影片桌布** 但它也能放圖片).
+- 可以播放聲音嗎?
+  - 不行. 設計以靜音方式播放
+- 支援哪些格式?
+  - 影片支援 `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`
+  - 圖片支援 `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp`
+- 怎麼刪除影片?
+  - 無法直接從選單刪除影片, 需要點選 "開啟影片資料夾" 後, 手動刪除
+- 為什麼新增影片後, 桌布沒有換?
+  - 單螢幕 且 只有匯入一個檔案時, 才會自動套用
+  - 多螢幕 且 影片資料夾原本沒有任何支援的影片或圖片 且 只匯入一個檔案時, 才會自動套用
+  - 其餘情況可從 "選擇影片" 或各螢幕的選單手動套用
+- 兩台螢幕可以用不同桌布嗎?
+  - 可以. 從系統匣的各螢幕選單分別選取桌布
+  - 想讓其中一台隨另一台切換, 可在該螢幕的選單裡選 "跟隨螢幕", 再選擇想跟隨的目標螢幕
+- 為什麼影片有時候暫停了?
+  - 某些自動暫停選項是預設開啟的
+  - 到 "選項" > "自動暫停" 查看
+- 桌布邊緣被裁掉了?
+  - 預設的 "填滿" 會置中裁切, 讓桌布鋪滿螢幕
+  - 試試 "縮放模式" 的不同選項
+- 可以一次匯入多個檔案嗎?
+  - 可以. "新增影片" 可以一次選取多個影片或圖片
+- 一次匯入多個檔案有大小限制嗎?
+  - 有. 多選匯入的預設總大小上限為 30 GiB, 但是單選匯入則沒有總大小上限
+- 多選匯入到一半按 "取消匯入", 已經匯入的檔案會怎樣?
+  - 已完成匯入的檔案會保留, 之後仍可從選單選取
+- 可以關掉滑鼠移到桌布選項時跳出的預覽嗎?
+  - 可以. 到 "選項" > "預覽大小" 選擇 "禁用預覽"
+- 影片黑畫面或播放不順?
+  - 到 "進階" > "硬體解碼 (將自動重啟)" 試試其他模式
+- 桌布檔案存在哪裡?
+  - 從系統匣選 "開啟影片資料夾" 就能看到桌布檔案
+  - 所有資料檔案都在 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`
+- 解除安裝後, 已匯入的桌布還在嗎?
+  - 會保留. 資料檔案仍存放在 `%LOCALAPPDATA%\BB\BB Video Wallpaper\`
+
+## 進階使用
+
+**BB 影片桌布** 裡有許多預設值是可以調整的  
+可以從 "進階" > "開啟設定檔" 或是前往 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`  
+見下方 [預設值](#預設值)  
+
 ## 日誌
 
 遇到問題時, 可查看 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`,  
@@ -40,8 +88,17 @@
 ## 需求
 
 - [VLC](https://www.videolan.org/)
+- [Inno Setup](https://jrsoftware.org/inno-setup)
 
-### 把 `VLC` 放在適當位置
+## 初次準備
+
+1. 拉取
+
+```bash
+git clone https://github.com/BeefBB/bb-video-wallpaper.git
+```
+
+2. 複製 `VLC\` 與內部的 `libvlc.dll` , 然後放在適當位置
 
 ```
 bb-video-wallpaper/
@@ -49,7 +106,7 @@ bb-video-wallpaper/
  │   └─ bb-video-wallpaper.ico
  ├─ lang/
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
@@ -64,17 +121,42 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll
+ ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
-## 執行
+## 執行 (使用.bat)
+
+雙擊 `run.bat` 直接執行
+
+右鍵 `create-vlc-lite.ps1` , 點選 `用 PowerShell 執行` , 製作出 `VLC-lite\`,  
+然後雙擊 `build.bat` 編譯, 供後續 Inno Setup 打包使用
+
+> 注意, 執行 `create-vlc-lite.ps1` 會刪除既有 `VLC-lite\`
+
+## 執行 (手動)
+
+```bash
+cd bb-video-wallpaper
+```
+
+建立虛擬環境
 
 ```bash
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+直接執行
+
+> 需要管理員權限
+
+```bash
+py bb-video-wallpaper.py
+```
+
+編譯
 
 ```bash
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
@@ -98,6 +180,10 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+## 打包成安裝檔
+
+請先完成程式打包, 再用 Inno Setup 開啟 `installer/BB Video Wallpaper.iss` 並選擇 Compile
 
 ## 預設值
 

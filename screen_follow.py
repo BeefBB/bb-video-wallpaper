@@ -351,7 +351,7 @@ class FollowController:
 
         members = [self.wallpapers[screen_id] for screen_id in self.graph.subtree(root) if screen_id in self.wallpapers]
         if update_auto_pause(members):
-            logger.info("auto_pause - %s", members[0].play_state)
+            logger.info("自動暫停 - %s", members[0].play_state)
             self.synchronize(root)
 
         return True

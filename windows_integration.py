@@ -2,14 +2,17 @@
 Windows 桌面掛載, 視窗偵測, 電源通知與開機排程
 """
 
+from collections.abc import Iterable
 import ctypes
 from ctypes import wintypes
 import logging
+import math
+import os
 from pathlib import Path
 import subprocess
 import sys
-from typing import TYPE_CHECKING
 
+import pywintypes
 import win32gui
 import win32con
 import win32api
@@ -36,7 +39,14 @@ def get_monitor_id(hwnd: int) -> str:
     """
 
     monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
-    display_name = win32api.GetMonitorInfo(monitor)["Device"]
+    return _display_device_id(win32api.GetMonitorInfo(monitor)["Device"])
+
+
+def _display_device_id(display_name: str) -> str:
+    """
+    從 Windows 顯示裝置名稱查出桌布使用的螢幕 ID
+    """
+
     index = 0
 
     while True:
@@ -55,6 +65,66 @@ def get_monitor_id(hwnd: int) -> str:
 
     # 遠端或虛擬顯示器可能沒有裝置介面, 改以 Windows 顯示裝置名稱區分
     return f"display:{display_name.casefold()}"
+
+
+def get_monitor_positions(screen_ids: Iterable[str]) -> dict[str, tuple[str, int | None]]:
+    """
+    依主螢幕中心計算方位, 同方位的螢幕由近至遠編號
+    """
+
+    try:
+        monitors = win32api.EnumDisplayMonitors()
+    except win32api.error:
+        return {}
+
+    centers: dict[str, tuple[float, float]] = {}
+    primary_id = None
+
+    for monitor, _, _ in monitors:
+
+        try:
+            info = win32api.GetMonitorInfo(int(monitor))
+        except win32api.error:
+            # 螢幕可能在列舉後被拔除
+            continue
+
+        screen_id = _display_device_id(info["Device"])
+        left, top, right, bottom = info["Monitor"]
+        centers[screen_id] = ((left + right) / 2, (top + bottom) / 2)
+        if info["Flags"] & win32con.MONITORINFOF_PRIMARY:
+            primary_id = screen_id
+
+    if primary_id is None:
+        return {}
+
+    primary_x, primary_y = centers[primary_id]
+    # Windows 的 Y 軸向下, 方位由右開始順時針排列
+    directions = ("right", "lower_right", "down", "lower_left", "left", "upper_left", "up", "upper_right")
+    groups: dict[str, list[tuple[float, str]]] = {}
+
+    for screen_id in screen_ids:
+
+        if screen_id == primary_id or screen_id not in centers:
+            continue
+
+        x, y = centers[screen_id]
+        dx, dy = x - primary_x, y - primary_y
+        if dx == dy == 0:
+            continue
+
+        angle = math.degrees(math.atan2(dy, dx))
+        direction = directions[math.floor((angle + 22.5) / 45) % 8]
+        groups.setdefault(direction, []).append((dx * dx + dy * dy, screen_id))
+
+    positions: dict[str, tuple[str, int | None]] = {primary_id: ("primary", None)}
+
+    for direction, group in groups.items():
+        # 等距時保留傳入的選單順序
+        group.sort(key=lambda item: item[0])
+        for rank, (_, screen_id) in enumerate(group, start=1):
+            positions[screen_id] = (direction, rank if len(group) > 1 else None)
+
+    return positions
 
 
 def screen_pixel_size(screen: QScreen) -> QSize | None:
@@ -80,7 +150,7 @@ def screen_pixel_size(screen: QScreen) -> QSize | None:
 # 唯一的 Mutex 名稱
 MUTEX_NAME = "Global\\BBVideoWallpaper_SingleInstance_Mutex"
 
-def is_already_running() -> tuple[bool, object]:
+def is_already_running() -> tuple[bool, pywintypes.HANDLEType]:
     """
     檢查程式是否已經在執行中
     """
@@ -280,35 +350,31 @@ def create_task(executable_path: Path) -> None:
         command.insert(0, sys.executable)
 
     cmd = [
-        "schtasks",
-        "/Create",
-        "/TN", TASK_NAME,
-        "/TR", subprocess.list2cmdline(command),
-        "/SC", "ONLOGON",
-        "/RL", "HIGHEST",
-        "/F"
-    ]
-
-    subprocess.run(
-        cmd,
-        check=True,
-        creationflags=subprocess.CREATE_NO_WINDOW
-    )
-
-    cmd = [
         "powershell",
+        "-NoProfile",
+        "-NonInteractive",
         "-Command",
         f"""
-        $task = Get-ScheduledTask -TaskName '{TASK_NAME}'
-        $task.Settings.DisallowStartIfOnBatteries = $false
-        $task.Settings.StopIfGoingOnBatteries = $false
-        $task.Settings.ExecutionTimeLimit = 'PT0S'
-        Set-ScheduledTask -InputObject $task
+        $ErrorActionPreference = 'Stop'
+        $action = New-ScheduledTaskAction -Execute $env:BB_VIDEO_WALLPAPER_TASK_EXECUTE `
+            -Argument $env:BB_VIDEO_WALLPAPER_TASK_ARGUMENTS
+        $trigger = New-ScheduledTaskTrigger -AtLogOn
+        $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+            -ExecutionTimeLimit ([TimeSpan]::Zero)
+        Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $action -Trigger $trigger `
+            -Principal $principal -Settings $settings -Force | Out-Null
         """.strip()
     ]
 
     subprocess.run(
         cmd,
+        env={
+            **os.environ,
+            "BB_VIDEO_WALLPAPER_TASK_EXECUTE": command[0],
+            "BB_VIDEO_WALLPAPER_TASK_ARGUMENTS": subprocess.list2cmdline(command[1:]),
+        },
         check=True,
         creationflags=subprocess.CREATE_NO_WINDOW
     )
@@ -326,6 +392,7 @@ def delete_task() -> None:
             "/TN", TASK_NAME,
             "/F"
         ],
+        check=True,
         creationflags=subprocess.CREATE_NO_WINDOW
     )
 
@@ -339,8 +406,7 @@ def task_exists() -> bool:
         [
             "schtasks",
             "/Query",
-            "/TN",
-            TASK_NAME
+            "/TN", TASK_NAME
         ],
         capture_output=True,
         text=True,
@@ -358,10 +424,9 @@ def create_workerw(parent_hwnd) -> int:
     try:
 
         wc = win32gui.WNDCLASS()
-        wc.hInstance = win32api.GetModuleHandle(None)                                                         # type: ignore
-        wc.lpszClassName = "WorkerW"                                                                          # type: ignore
-        wc.style = win32con.CS_VREDRAW | win32con.CS_HREDRAW                                                  # type: ignore
-        wc.lpfnWndProc = lambda hwnd, msg, wParam, lParam: win32gui.DefWindowProc(hwnd, msg, wParam, lParam)  # type: ignore
+        wc.hInstance = win32api.GetModuleHandle(None)         # type: ignore
+        wc.lpszClassName = "WorkerW"                          # type: ignore
+        wc.style = win32con.CS_VREDRAW | win32con.CS_HREDRAW  # type: ignore
         win32gui.RegisterClass(wc)
 
     except win32gui.error as error:
@@ -563,9 +628,6 @@ CLSID_VIRTUAL_DESKTOP_MANAGER = ComGUID("{AA509086-5CA9-4C25-8F95-589D3C07B48A}"
 
 class IVirtualDesktopManager(IUnknown):
 
-    if TYPE_CHECKING:
-        def IsWindowOnCurrentVirtualDesktop(self, top_level_window: int) -> int: ...
-
     _iid_ = ComGUID("{A5CD92FF-29BE-454C-8D04-D82879FB3F1B}")
     _methods_ = [
         COMMETHOD(
@@ -597,7 +659,7 @@ def is_on_current_desktop(hwnd: int) -> bool:
                 interface=IVirtualDesktopManager
             )
 
-        return bool(_virtual_desktop_manager.IsWindowOnCurrentVirtualDesktop(hwnd))
+        return bool(_virtual_desktop_manager.IsWindowOnCurrentVirtualDesktop(hwnd))  # type: ignore
 
     except Exception:
         return False
@@ -707,7 +769,7 @@ def is_any_fullscreen(wallpaper_hwnd: int) -> bool:
         )
 
         if has_fullscreen:
-            logger.debug("Fullscreen - %s - %s", hwnd, window_title)
+            logger.debug("偵測到全螢幕 - %s - %s", hwnd, window_title)
 
         return True
 

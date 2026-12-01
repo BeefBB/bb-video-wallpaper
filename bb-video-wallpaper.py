@@ -40,6 +40,7 @@ from windows_integration import (
     delete_task,
     get_display_state,
     get_monitor_id,
+    get_monitor_positions,
     is_already_running,
     is_any_fullscreen,
     is_on_battery,
@@ -136,6 +137,37 @@ def initialize_logging() -> None:
     )
 
 
+def cleanup_temp_files(directory: Path) -> None:
+    """
+    清除目錄及子目錄內的暫存檔
+    """
+
+    for root, subdirectories, filenames in os.walk(directory):
+
+        folder = Path(root)
+
+        try:
+            # 略過連結目錄, 避免清理其指向的其他位置
+            if folder.resolve() != folder.absolute():
+                subdirectories.clear()
+                continue
+
+        except (OSError, RuntimeError):
+            subdirectories.clear()
+            logger.warning("檢查暫存檔目錄失敗 - %s", folder, exc_info=True)
+            continue
+
+        for name in filenames:
+            if not name.lower().endswith(".bbtmp"):
+                continue
+
+            path = folder / name
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("清除暫存檔失敗 - %s", path, exc_info=True)
+
+
 def initialize_vlc() -> bool:
     """
     設定 VLC DLL 搜尋位置並載入原生函式庫
@@ -211,6 +243,17 @@ def get_media() -> list[Path]:
             p.suffix.lower() in SUPPORTED_MEDIA_EXTENSIONS
         )
     ]
+
+
+def shorten_media_name(name: str) -> str:
+    """
+    縮短媒體名稱
+    """
+
+    if len(name) <= 40:
+        return name
+
+    return f"{name[:20]} ... {name[-12:]}"
 
 
 class MediaImportThread(QThread):
@@ -527,7 +570,7 @@ class Wallpaper(QWidget):
                 if self.screen_id not in screen_wallpapers:
                     config_store.remember_wallpaper(self.screen_id, initial_media)
 
-                logger.info("init - play")
+                logger.info("初始 - 播放")
 
             except Exception:
                 logger.exception("載入初始桌布時發生錯誤 - %s", initial_media)
@@ -650,7 +693,7 @@ class Wallpaper(QWidget):
             return
 
         self.apply_playback_state(PlaybackState("play"), force=True)
-        logger.info("manual - play")
+        logger.info("手動 - 播放")
 
 
     def manual_pause(self) -> None:
@@ -665,7 +708,7 @@ class Wallpaper(QWidget):
         ):
             self.apply_playback_state(PlaybackState("pause"))
 
-        logger.info("manual - pause")
+        logger.info("手動 - 暫停")
 
 
     def manual_stop(self) -> None:
@@ -674,7 +717,7 @@ class Wallpaper(QWidget):
         """
 
         self.apply_playback_state(PlaybackState("stop"), force=True)
-        logger.info("manual - stop")
+        logger.info("手動 - 停止")
 
 
     def get_playback_time(self) -> int | None:
@@ -756,7 +799,7 @@ class Wallpaper(QWidget):
                 self.schedule_reattach(2000)
                 return
 
-            logger.info("reattach_to_desktop - start")
+            logger.info("重新掛載桌布 - 開始")
 
             # 解除輸出時保留模組內的播放意圖與進度, 等待期間繼續處理 Qt 事件
             self.instance_video.set_hwnd(0, process_events=True)
@@ -797,7 +840,7 @@ class Wallpaper(QWidget):
             self.is_recreating = False
             self.reattach_retry_count = 0
 
-            logger.info("reattach_to_desktop - finish")
+            logger.info("重新掛載桌布 - 完成")
 
         except Exception:
 
@@ -843,7 +886,7 @@ class Wallpaper(QWidget):
         is_image = path.suffix.lower() in SUPPORTED_IMAGE_EXTENSIONS
 
         self._stop_media_output()
-        logger.debug("設定播放的媒體檔案 - stop")
+        logger.debug("設定播放的媒體檔案 - 停止輸出")
 
         if is_image:
             self.instance_image.set_media(path)
@@ -967,7 +1010,7 @@ class Wallpaper(QWidget):
             return
 
         self.fullscreen_detection_ready = True
-        logger.debug("啟動全螢幕視窗偵測 - ready")
+        logger.debug("啟動全螢幕視窗偵測 - 就緒")
 
 
     def check_auto_pause(self, *, from_timer: bool = False) -> None:
@@ -1154,6 +1197,7 @@ class Tray:
         exit_action = QAction(tr("exit"), menu)
 
         menu.aboutToShow.connect(self.refresh_playback_actions)
+        menu.aboutToShow.connect(self.refresh_screen_titles)
         menu.aboutToShow.connect(
             # 選單顯示後取得焦點(避免首次開啟時點外部無法關閉)
             lambda: menu.activateWindow() if menu.isVisible() else None,
@@ -1186,7 +1230,6 @@ class Tray:
 
         startup_action = QAction(tr("startup"), menu)
         startup_action.setCheckable(True)
-        startup_action.setChecked(task_exists())
 
         exit_action.triggered.connect(self.exit)
 
@@ -1282,6 +1325,7 @@ class Tray:
         self.options_menu.addSeparator()
 
         self.options_menu.addAction(startup_action)
+        self.options_menu.aboutToShow.connect(lambda: startup_action.setChecked(task_exists()))
         # ################
 
         # "進階"選單
@@ -1471,9 +1515,11 @@ class Tray:
             self.menu.insertMenu(self.add_media_action, self.media_menu)
 
         elif len(self.wallpapers) > 1:
-            for number, screen_id in enumerate(self.wallpapers, start=1):
+
+            for screen_id in self.wallpapers:
+
                 menu = MediaPreviewMenu(
-                    f'{tr("monitor")} {number}',
+                    "",
                     self.menu,
                     media_dir=MEDIA_DIR,
                     thumbnail_dir=THUMBNAIL_DIR,
@@ -1492,8 +1538,37 @@ class Tray:
                 self.screen_menus[screen_id] = menu
                 self.menu.insertMenu(self.add_media_action, menu)
 
+            self.refresh_screen_titles()
+
         self.refresh_playback_actions()
         self.refresh_tooltip()
+
+
+    def refresh_screen_titles(self) -> None:
+        """
+        更新螢幕選單標題, 取不到方位時只顯示原本的螢幕編號
+        """
+
+        if not self.screen_menus:
+            return
+
+        positions = get_monitor_positions(self.screen_menus)
+
+        for number, (screen_id, menu) in enumerate(self.screen_menus.items(), start=1):
+
+            title = f'{tr("monitor")} {number}'
+
+            position = positions.get(screen_id)
+            if position is not None:
+
+                direction, rank = position
+                label = tr(f"monitor_{direction}")
+                if rank is not None:
+                    label = tr("monitor_position_numbered").format(position=label, number=rank)
+
+                title += f" ({label})"
+
+            menu.setTitle(title)
 
 
     def refresh_tooltip(self) -> None:
@@ -1511,12 +1586,7 @@ class Tray:
             path = next(iter(media_paths))
 
             if path is not None:
-                name = path.stem
-
-                if len(name) > 40:
-                    name = name[:32] + ".."
-
-                text = f"{text} - {name}"
+                text = f"{text} - {shorten_media_name(path.stem)}"
 
         self.tray.setToolTip(text)
 
@@ -1911,11 +1981,11 @@ class Tray:
         follow_menu.menuAction().setCheckable(True)
         follow_menu.menuAction().setChecked(screen_id in sources)
 
-        for number, source_id in enumerate(self.wallpapers, start=1):
+        for source_id, source_menu in self.screen_menus.items():
             if source_id == screen_id:
                 continue
 
-            action = follow_menu.addAction(f'{tr("monitor")} {number}')
+            action = follow_menu.addAction(source_menu.title())
             action.setCheckable(True)
             action.setChecked(sources.get(screen_id) == source_id)
             action.setEnabled(self.follow_controller.can_follow(screen_id, source_id))
@@ -2011,7 +2081,7 @@ class Tray:
         config["recentVideo"] = []
         config_store.save(config)
 
-        logger.info("clear_recent_media")
+        logger.info("清除最近播放清單")
 
 
     def add_media_menu_action(
@@ -2029,7 +2099,7 @@ class Tray:
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
 
         name = media_path.name
-        action = QAction(name if len(name) <= 40 else name[:32] + "..", menu)
+        action = QAction(shorten_media_name(name).replace("&", "&&"), menu)
         action.setToolTip(name)
         action.setData(str(media_path))
 
@@ -2061,7 +2131,7 @@ class Tray:
 
         self.current_language_code = language_code
 
-        logger.info("set_language - %s", language_code)
+        logger.info("設定語言 - %s", language_code)
         self.restart()
 
 
@@ -2095,7 +2165,7 @@ class Tray:
             )
             return
 
-        logger.info("play_from_menu - play")
+        logger.info("從選單播放 - 播放")
 
 
     def add_media(self) -> None:
@@ -2305,7 +2375,7 @@ class Tray:
             return
 
         self.hardware_decoding = mode
-        logger.info("set_hardware_decoding - %s", mode)
+        logger.info("設定硬體解碼 - %s", mode)
         self.restart()
 
 
@@ -2371,10 +2441,13 @@ class Tray:
 
     def toggle_startup(self, checked: bool) -> None:
 
-        if checked:
-            create_task(FILE)
-        else:
-            delete_task()
+        try:
+            if checked:
+                create_task(FILE)
+            else:
+                delete_task()
+        except (OSError, subprocess.CalledProcessError):
+            logger.exception("切換開機自動啟動失敗 - checked=%s", checked)
 
 
     def shutdown(self) -> None:
@@ -2436,7 +2509,7 @@ class Tray:
         self.shutdown()
 
         self.app.quit()
-        logger.info("exit")
+        logger.info("退出")
 
 
 def main() -> int:
@@ -2451,7 +2524,7 @@ def main() -> int:
 
     if already_running:
 
-        mutex.Close()  # type: ignore
+        mutex.Close()
 
         LANG = config_store.load_language()
         show_already_running_toast()
@@ -2460,11 +2533,14 @@ def main() -> int:
 
     initialize_logging()
 
+    for directory in (SINGLE_IMPORT_DIR, THUMBNAIL_DIR, THUMBNAIL_DIR.parent / "backgrounds"):
+        cleanup_temp_files(directory)
+
     if not initialize_vlc():
         return 1
 
-    # 修復設定檔
     try:
+        # 修復或建立設定檔
         if not config_store.save(config_store.load()):
             return 1
 
@@ -2482,7 +2558,7 @@ def main() -> int:
         remaining = desktop_ready_deadline - time.monotonic()
         if remaining <= 0:
             logger.error("啟動時等待 Windows 桌面就緒逾時 (%s 秒)", DESKTOP_READY_TIMEOUT_SECONDS)
-            mutex.Close()  # type: ignore
+            mutex.Close()
             return 1
 
         time.sleep(1)
@@ -2520,13 +2596,17 @@ def main() -> int:
             if not config_store.save(config):
                 return 1
 
-            delete_task()
+            try:
+                delete_task()
+            except (OSError, subprocess.CalledProcessError):
+                # 刪除失敗 或 不存在 都會被當錯誤
+                logger.exception("還原預設值 - 無法刪除開機排程")
 
-            logger.info("reset_defaults")
+            logger.info("還原預設值")
 
         logging.shutdown()
 
-        mutex.Close()  # type: ignore
+        mutex.Close()
 
         command = [sys.executable]
         if not getattr(sys, "frozen", False):

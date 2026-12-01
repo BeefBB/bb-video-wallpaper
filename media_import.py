@@ -157,7 +157,7 @@ def _import_media(
     with tempfile.NamedTemporaryFile(
         dir=import_dir,
         prefix=".import-",
-        suffix=".tmp",
+        suffix=".bbtmp",
         delete=False
     ) as temp:
         temp_path = Path(temp.name)
