@@ -1006,6 +1006,9 @@ class ThumbnailThread(QThread):
                 elif kind == "thumbnail_orig" and preview_size is not None:
                     self.thumbnail_ready.emit(str(path), image, preview_size)
 
+            # 進入等待前釋放工作執行緒持有的圖片
+            del image
+
 
     def stop(self) -> None:
 

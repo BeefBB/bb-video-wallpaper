@@ -185,10 +185,12 @@ class MediaPreviewMenu(QMenu):
         self.reset_timer.stop()
         self.preview_animation.stop()
         self.preview_action = None
+        self.preview_pixmap = QPixmap()
         self.blurred_thumbnail = None
         self.ray_thumbnail = None
         self.preview_mode = False
         self.preview.hide()
+        self.preview.clear()
 
 
     def _display_options(self, path: Path, screen: QScreen) -> tuple[str, str | None]:
