@@ -2137,7 +2137,7 @@ class Tray:
             if not selected and not imported:
                 return None
             update.remember_recent(path)
-            return self.follow_controller.synchronize_manual(selected, update)
+            return self.follow_controller.synchronize_selection(selected, update)
 
         except (OSError, ValueError):
             logger.exception("更新桌布設定時發生錯誤")

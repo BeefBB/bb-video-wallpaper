@@ -182,6 +182,8 @@ class FollowController:
         self._sync_tolerance_ms = 500 if sync_tolerance_ms is None else sync_tolerance_ms
         self.graph = FollowGraph()
         self._pending_selection: set[str] = set()
+        # 解除跟隨未存檔時, 記住同一次要補存的跟隨螢幕
+        self._pending_detachments: dict[str, set[str]] = {}
         self.is_exiting = False
 
 
@@ -231,6 +233,7 @@ class FollowController:
             logger.warning("設定檔的跟隨關係會形成循環 - %s -> %s", follower, source)
             return None
         self.graph.follow(follower, source)
+        self._pending_detachments.pop(follower, None)
         self._pending_selection.update(self.graph.subtree(follower))
         update.set_follow(follower, source)
         saved = self._synchronize_roots((self.graph.root(source),), update)
@@ -274,7 +277,16 @@ class FollowController:
 
         update = self.config_store.begin_update()
         if detach and screen_id is not None:
-            return self.synchronize_manual((screen_id,), update)
+            if self.graph.detach(screen_id):
+                self._pending_selection.discard(screen_id)
+                self._pending_detachments[screen_id] = set()
+            retry_followers = self._pending_detachments.get(screen_id)
+            if retry_followers is not None:
+                update.set_follow(screen_id, None)
+                saved = self._synchronize_roots((screen_id,), update, retry_followers=retry_followers)
+                if saved:
+                    del self._pending_detachments[screen_id]
+                return saved
 
         roots = (
             (self.graph.root(screen_id),) if screen_id is not None else
@@ -283,13 +295,14 @@ class FollowController:
         return self._synchronize_roots(roots, update)
 
 
-    def synchronize_manual(self, screen_ids: Iterable[str], update: ConfigUpdate) -> bool:
+    def synchronize_selection(self, screen_ids: Iterable[str], update: ConfigUpdate) -> bool:
         """
-        手動操作的螢幕脫離來源, 與其跟隨者一併提交
+        手動選擇桌布時, 即使跟隨者已播放相同媒體也一併保存
         """
 
         roots = tuple(screen_ids)
         for screen_id in roots:
+            self._pending_detachments.pop(screen_id, None)
             self.graph.detach(screen_id)
             update.set_follow(screen_id, None)
             self._pending_selection.discard(screen_id)
@@ -298,25 +311,31 @@ class FollowController:
         return self._synchronize_roots(roots, update)
 
 
-    def _synchronize_roots(self, roots: Iterable[str], update: ConfigUpdate) -> bool:
+    def _synchronize_roots(
+        self, roots: Iterable[str], update: ConfigUpdate, *, retry_followers: set[str] | None = None
+    ) -> bool:
 
         synchronized: set[str] = set()
         # 已含最近紀錄或跟隨關係時需整筆重試, 避免下一輪只補寫其中的跟隨者
         retry_wallpapers = not update.changed
         try:
             for root in dict.fromkeys(roots):
-                self._synchronize_group(root, update, synchronized)
+                self._synchronize_group(root, update, synchronized, retry_followers)
 
             saved = update.save()
         except OSError:
             saved = False
 
+        if not saved and retry_followers is not None:
+            retry_followers.update(synchronized)
         if saved or not retry_wallpapers:
             self._pending_selection.difference_update(synchronized)
         return saved
 
 
-    def _synchronize_group(self, root: str, update: ConfigUpdate, synchronized: set[str]) -> None:
+    def _synchronize_group(
+        self, root: str, update: ConfigUpdate, synchronized: set[str], retry_followers: set[str] | None
+    ) -> None:
 
         source = self.wallpapers.get(root)
         followers = self.graph.subtree(root)[1:]
@@ -346,7 +365,7 @@ class FollowController:
 
                 target.apply_playback_state(source.playback_state)
 
-                if screen_id in self._pending_selection:
+                if screen_id in self._pending_selection or (retry_followers is not None and screen_id in retry_followers):
                     update.remember_wallpaper(screen_id, source_media)
                     synchronized.add(screen_id)
 
@@ -397,3 +416,4 @@ class FollowController:
 
         self.is_exiting = True
         self._pending_selection.clear()
+        self._pending_detachments.clear()
