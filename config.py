@@ -133,13 +133,10 @@ class ConfigStore:
         self.lang_dir = lang_dir
 
 
-    def _read_config(self):
+    def _parse_config(self, text: str):
         """
         最多修復兩個標點, 依驗證異常數與修改數選擇唯一結果
         """
-
-        with open(self.config_path, "r", encoding="utf-8-sig") as f:
-            text = f.read()
 
         try:
             return json.loads(text)
@@ -495,45 +492,23 @@ class ConfigStore:
         return config, issues
 
 
-    def remember_recent(self, path: Path) -> None:
-        """
-        保存最近紀錄
-        """
+    def begin_update(self) -> "ConfigUpdate":
 
-        media_path = self._relative_media_path(path)
-        config = self.load()
-        recent = config["recentVideo"]
-        config["recentVideo"] = [media_path] + [
-            item for item in recent if Path(item) != Path(media_path)
-        ][:19]
-        self.save(config)
+        return ConfigUpdate(self)
 
 
-    def remember_wallpaper(self, screen_id: str, path: Path) -> None:
-        """
-        保存單一螢幕的選擇
-        """
-
-        if not valid_screen_id(screen_id):
-            raise ValueError("無效的螢幕識別")
-
-        media_path = self._relative_media_path(path)
-        config = self.load()
-        config["screenWallpapers"][screen_id] = media_path
-        self.save(config)
-
-
-    def load(self, *, repair: bool=True) -> dict:
+    def _load(self, *, backup_invalid: bool) -> tuple[dict, bool]:
         """
         讀取並驗證設定, JSON 解析失敗時嘗試修復標點
         內容無法修復或最外層不是物件時使用預設值
         存取錯誤向外傳遞
         """
 
+        original = None
         invalid = False
-
         try:
-            config = self._read_config()
+            original = self.config_path.read_bytes()
+            config = self._parse_config(original.decode("utf-8-sig"))
 
         except FileNotFoundError:
             config = {}
@@ -552,30 +527,31 @@ class ConfigStore:
 
         config, _ = self.validate(config)
 
-        if repair and invalid:
+        if backup_invalid and invalid and original is not None:
 
-            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-
-            # 同一秒的一樣(根本不會有人會在一秒內改壞兩次)
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             backup_path = self.config_path.with_suffix(f".invalid-{timestamp}{self.config_path.suffix}")
 
             try:
-                self.config_path.rename(backup_path)
-                logger.warning("已將損壞的設定檔移至 %s", backup_path)
-
-            except FileExistsError:
-                pass
+                backup_path.write_bytes(original)
+                logger.warning("已將損壞的設定檔備份至 %s", backup_path)
 
             except OSError:
-                logger.exception("無法將損壞的設定檔移至 %s", backup_path)
+                logger.exception("無法將損壞的設定檔備份至 %s", backup_path)
                 raise
 
-            self.save(config)
+        return config, invalid
 
+
+    def load(self, *, repair: bool = True, for_update: bool = False) -> dict:
+
+        config, invalid = self._load(backup_invalid=repair)
+        if invalid and repair and not for_update:
+            self.save(config)
         return config
 
 
-    def save(self, config) -> bool:
+    def save(self, config: dict) -> bool:
 
         temp_path = self.config_path.with_suffix(".tmp")
 
@@ -616,3 +592,88 @@ class ConfigStore:
 
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
+
+
+class ConfigUpdate:
+    """
+    一次選擇或同步共用的設定, 只有需要顯示選項或更新紀錄時才讀取
+    """
+
+    def __init__(self, store: ConfigStore) -> None:
+
+        self.store = store
+        self.saved_config: dict | None = None
+        self._needs_repair = False
+        self._recent: str | None = None
+        self._wallpapers: dict[str, str] = {}
+        self._follows: dict[str, str | None] = {}
+
+
+    @property
+    def config(self) -> dict:
+
+        if self.saved_config is None:
+            self.saved_config, self._needs_repair = self.store._load(backup_invalid=True)
+        return self.saved_config
+
+
+    @property
+    def changed(self) -> bool:
+
+        return self._recent is not None or bool(self._wallpapers or self._follows)
+
+
+    def remember_recent(self, path: Path) -> None:
+
+        self._recent = self.store._relative_media_path(path)
+
+
+    def remember_wallpaper(self, screen_id: str, path: Path) -> None:
+
+        if not valid_screen_id(screen_id) or screen_id in CONFIG_KEYS:
+            raise ValueError("無效的螢幕識別")
+
+        self._wallpapers[screen_id] = self.store._relative_media_path(path)
+
+
+    def set_follow(self, screen_id: str, source: str | None) -> None:
+
+        self._follows[screen_id] = source
+
+
+    def save(self) -> bool:
+
+        if not self.changed:
+            return True
+        try:
+            original = self.config
+        except OSError:
+            return False
+
+        config = original.copy()
+        if self._recent is not None:
+            recent = Path(self._recent)
+            config["recentVideo"] = [self._recent] + [
+                item for item in original["recentVideo"] if Path(item) != recent
+            ][:19]
+
+        if self._wallpapers:
+            config["screenWallpapers"] = original["screenWallpapers"] | self._wallpapers
+
+        if self._follows:
+            follows = original["screenFollows"].copy()
+            for screen_id, source in self._follows.items():
+                if source is None:
+                    follows.pop(screen_id, None)
+                else:
+                    follows[screen_id] = source
+            config["screenFollows"] = follows
+
+        # 單獨播放控制可能只確認已解除的跟隨關係
+        if self._recent is None and not self._needs_repair and config == original:
+            return True
+        if not self.store.save(config):
+            return False
+        self.saved_config = config
+        self._needs_repair = False
+        return True

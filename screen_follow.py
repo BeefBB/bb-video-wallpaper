@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING, Protocol, TypeGuard, cast
 from playback import PlaybackTarget, update_auto_pause
 
 if TYPE_CHECKING:
-    from config import ConfigStore
+    from config import ConfigStore, ConfigUpdate
 
 
 logger = logging.getLogger(__name__)
 
 class FollowWallpaper(PlaybackTarget, Protocol):
 
-    def set_play_media(self, path: Path, /) -> None: ...
+    def set_play_media(self, path: Path, config: dict, /) -> None: ...
 
     def get_playback_time(self) -> int | None: ...
 
@@ -185,26 +185,21 @@ class FollowController:
         self.is_exiting = False
 
 
-    def save(self) -> None:
-
-        config = self.config_store.load()
-        config["screenFollows"] = self.graph.sources
-        self.config_store.save(config)
-
-
-    def restore(self, sources: object) -> None:
+    def restore(self, sources: object) -> bool:
 
         if self.is_exiting:
-            return
+            return True
 
         self.graph = FollowGraph(sources)
         self.graph.retain_screens(self.wallpapers)
 
-        if self.graph.sources != sources:
-            self.save()
-
-        self._pending_selection.update(self.graph.sources)
-        self.synchronize()
+        update = self.config_store.begin_update()
+        retained = self.graph.sources
+        if isinstance(sources, dict):
+            for screen_id in sources.keys() - retained.keys():
+                update.set_follow(screen_id, None)
+        self._pending_selection.update(retained)
+        return self._synchronize_roots((self.graph.root(follower) for follower in retained), update)
 
 
     def can_follow(self, follower: str, source: str) -> bool:
@@ -219,30 +214,29 @@ class FollowController:
         )
 
 
-    def follow(self, follower: str, source: str) -> bool:
+    def follow(self, follower: str, source: str) -> bool | None:
+        """
+        未套用時回傳 None, 已套用時回傳設定保存結果
+        """
 
         if not self.can_follow(follower, source):
-            return False
+            return None
 
+        update = self.config_store.begin_update()
+        try:
+            saved_graph = FollowGraph(update.config["screenFollows"])
+        except OSError:
+            return None
+        if not saved_graph.can_follow(follower, source):
+            logger.warning("設定檔的跟隨關係會形成循環 - %s -> %s", follower, source)
+            return None
         self.graph.follow(follower, source)
         self._pending_selection.update(self.graph.subtree(follower))
-        self.save()
-
-        self.synchronize(source)
+        update.set_follow(follower, source)
+        saved = self._synchronize_roots((self.graph.root(source),), update)
         self.check_auto_pause(self.wallpapers[source])
 
-        return True
-
-
-    def detach(self, screen_id: str) -> None:
-
-        if self.is_exiting:
-            return
-
-        if self.graph.detach(screen_id):
-            self.save()
-
-        self._pending_selection.intersection_update(self.graph.sources)
+        return saved
 
 
     def remove_screen(self, screen_id: str) -> None:
@@ -250,8 +244,12 @@ class FollowController:
         if self.is_exiting:
             return
 
+        previous = self.graph.sources
         if self.graph.remove_screen(screen_id, self.wallpapers):
-            self.save()
+            update = self.config_store.begin_update()
+            for follower in previous.keys() - self.graph.sources.keys():
+                update.set_follow(follower, None)
+            update.save()
 
         self._pending_selection.intersection_update(self.graph.sources)
 
@@ -266,24 +264,59 @@ class FollowController:
             self.synchronize(screen_id)
 
 
-    def synchronize(self, screen_id: str | None = None) -> None:
+    def synchronize(self, screen_id: str | None = None, *, detach: bool = False) -> bool:
         """
         在 Qt 主執行緒連續套用群組
         """
 
         if self.is_exiting:
-            return
+            return True
+
+        update = self.config_store.begin_update()
+        if detach and screen_id is not None:
+            return self.synchronize_manual((screen_id,), update)
 
         roots = (
             (self.graph.root(screen_id),) if screen_id is not None else
-            tuple(dict.fromkeys(self.graph.root(follower) for follower in self.graph.sources))
+            (self.graph.root(follower) for follower in self.graph.sources)
         )
+        return self._synchronize_roots(roots, update)
 
+
+    def synchronize_manual(self, screen_ids: Iterable[str], update: ConfigUpdate) -> bool:
+        """
+        手動操作的螢幕脫離來源, 與其跟隨者一併提交
+        """
+
+        roots = tuple(screen_ids)
+        for screen_id in roots:
+            self.graph.detach(screen_id)
+            update.set_follow(screen_id, None)
+            self._pending_selection.discard(screen_id)
         for root in roots:
-            self._synchronize_group(root)
+            self._pending_selection.update(self.graph.subtree(root)[1:])
+        return self._synchronize_roots(roots, update)
 
 
-    def _synchronize_group(self, root: str) -> None:
+    def _synchronize_roots(self, roots: Iterable[str], update: ConfigUpdate) -> bool:
+
+        synchronized: set[str] = set()
+        # 已含最近紀錄或跟隨關係時需整筆重試, 避免下一輪只補寫其中的跟隨者
+        retry_wallpapers = not update.changed
+        try:
+            for root in dict.fromkeys(roots):
+                self._synchronize_group(root, update, synchronized)
+
+            saved = update.save()
+        except OSError:
+            saved = False
+
+        if saved or not retry_wallpapers:
+            self._pending_selection.difference_update(synchronized)
+        return saved
+
+
+    def _synchronize_group(self, root: str, update: ConfigUpdate, synchronized: set[str]) -> None:
 
         source = self.wallpapers.get(root)
         followers = self.graph.subtree(root)[1:]
@@ -302,17 +335,20 @@ class FollowController:
             if target is None or target.is_exiting or target.is_recreating:
                 continue
 
-            try:
-                changed_media = target.current_media != source_media
+            config = None
+            if target.current_media != source_media:
+                self._pending_selection.add(screen_id)
+                config = update.config
 
-                if changed_media:
-                    target.set_play_media(source_media)
+            try:
+                if config is not None:
+                    target.set_play_media(source_media, config)
 
                 target.apply_playback_state(source.playback_state)
 
-                if changed_media or screen_id in self._pending_selection:
-                    self.config_store.remember_wallpaper(screen_id, source_media)
-                    self._pending_selection.discard(screen_id)
+                if screen_id in self._pending_selection:
+                    update.remember_wallpaper(screen_id, source_media)
+                    synchronized.add(screen_id)
 
                 if source.is_image() or source.play_state == "stop":
                     continue
