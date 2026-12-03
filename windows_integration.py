@@ -35,7 +35,7 @@ TASK_NAME = "BBVideoWallpaper"
 
 def get_monitor_id(hwnd: int) -> str:
     """
-    取得特定螢幕的裝置名稱
+    取得指定視窗所在或最接近的螢幕 ID
     """
 
     monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
@@ -307,6 +307,9 @@ def wake_vlc_video_windows() -> None:
     process_id = win32api.GetCurrentProcessId()
 
     def wake(hwnd, _) -> bool:
+        """
+        對本程序的 VLC 影片視窗傳送 WM_NULL, 喚醒其訊息迴圈
+        """
 
         try:
             if win32process.GetWindowThreadProcessId(hwnd)[1] != process_id:
@@ -693,7 +696,7 @@ SHELL_CLASSES = {
 
 def is_any_fullscreen(wallpaper_hwnd: int) -> bool:
     """
-    偵測桌布所在螢幕是否有視窗最大化
+    偵測目前桌面是否有可見視窗覆蓋桌布所在螢幕的工作區
     """
 
     try:
@@ -714,6 +717,9 @@ def is_any_fullscreen(wallpaper_hwnd: int) -> bool:
     has_fullscreen = False
 
     def enum_windows_callback(hwnd, _) -> bool:
+        """
+        篩選目前桌面的可見視窗, 依視窗邊界與容許誤差判斷是否覆蓋工作區
+        """
 
         nonlocal has_fullscreen
 

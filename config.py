@@ -557,6 +557,9 @@ class ConfigStore:
 
 
     def save(self, config) -> bool:
+        """
+        先將設定寫入暫存檔再取代原檔, 失敗時清理暫存檔並回傳 False
+        """
 
         temp_path = self.config_path.with_suffix(".tmp")
 

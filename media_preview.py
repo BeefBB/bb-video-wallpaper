@@ -34,6 +34,9 @@ class MediaPreviewMenu(QMenu):
         preview_animation_duration_ms: int = 140,
         thumbnail_thread: ThumbnailThread | None = None
     ) -> None:
+        """
+        建立懸停預覽視窗與計時器, 連接共用或自行建立的縮圖執行緒
+        """
 
         super().__init__(title, parent)
         self.setMouseTracking(True)
@@ -125,6 +128,9 @@ class MediaPreviewMenu(QMenu):
 
 
     def mouseMoveEvent(self, event) -> None:
+        """
+        首次移入媒體項目時延遲顯示預覽, 已在預覽模式時立即切換
+        """
 
         super().mouseMoveEvent(event)
 
@@ -169,6 +175,9 @@ class MediaPreviewMenu(QMenu):
 
 
     def leave_preview(self) -> None:
+        """
+        隱藏預覽並清除目前的縮圖請求, 延遲退出預覽模式
+        """
 
         self.preview_timer.stop()
         self.preview_animation.stop()
@@ -192,6 +201,9 @@ class MediaPreviewMenu(QMenu):
 
 
     def _watch_preview_screen(self, screen: QScreen | None) -> None:
+        """
+        解除舊螢幕的訊號連線, 在新目標螢幕的幾何或 DPI 變更時更新預覽
+        """
 
         if screen is self.preview_screen:
             return
@@ -222,6 +234,9 @@ class MediaPreviewMenu(QMenu):
 
 
     def show_preview(self) -> None:
+        """
+        確認游標仍在目前項目, 依目標螢幕設定請求縮圖並顯示預覽
+        """
 
         action = self.preview_action
         cursor = QCursor.pos()
@@ -252,6 +267,9 @@ class MediaPreviewMenu(QMenu):
     def _get_preview_requests(
         self, path: Path, screen: QScreen, mode: str, background: str | None
     ) -> tuple[ThumbnailRequest, ...]:
+        """
+        依縮放與背景設定選擇縮圖請求, 模糊預覽先請求原圖縮圖再請求合成圖
+        """
 
         original = ThumbnailRequest(path, "thumbnail_orig", self.preview_size)
         if mode == "fit":
@@ -270,6 +288,9 @@ class MediaPreviewMenu(QMenu):
 
     @Slot(object, QImage)
     def update_preview(self, request: ThumbnailRequest, image: QImage) -> None:
+        """
+        接收目前預覽的縮圖, 已顯示合成圖時略過晚到的原圖縮圖
+        """
 
         if request not in self.preview_requests or image.isNull():
             return
@@ -286,6 +307,9 @@ class MediaPreviewMenu(QMenu):
     def display_preview(
         self, action: QAction, screen: QScreen, target_screen: QScreen, mode: str, background: str | None
     ) -> None:
+        """
+        依目標螢幕比例與縮放模式繪製預覽, 將預覽視窗移到選單旁的可見範圍
+        """
 
         # 比例依目標螢幕, 尺寸與位置限制依選單所在螢幕
         available = screen.availableGeometry()

@@ -58,6 +58,9 @@ class ThumbnailRequest:
     ray_mode: RayMode | None = None
 
     def __post_init__(self) -> None:
+        """
+        依成品種類檢查預覽等級, 螢幕像素尺寸與光暈模式是否適用
+        """
 
         if self.kind in ("thumbnail_orig", "thumbnail_blur", "thumbnail_ray"):
             if type(self.preview_size) is not int or not 1 <= self.preview_size <= 5:
@@ -272,6 +275,9 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
         uint_pointer
     )
     def setup(opaque, chroma, width, height, pitches, lines) -> int:
+        """
+        依影像軌或 VLC 提供的尺寸設定 RV32 格式, 檢查記憶體上限並配置對齊的緩衝區
+        """
 
         try:
 
@@ -322,6 +328,9 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
 
     @vlc.CallbackDecorators.VideoUnlockCb
     def unlock(opaque, picture, planes) -> None:
+        """
+        將第一個解碼畫面複製為獨立的 QImage, 並通知等候取圖的執行緒
+        """
 
         if not ready.is_set():
 
@@ -472,6 +481,9 @@ def _gdiplus_blur(radius: float) -> Iterator[Callable[[QImage], QImage]]:
             raise RuntimeError(f"GDI+ 高斯模糊失敗 (status={status})")
 
     def apply_blur(image: QImage) -> QImage:
+        """
+        讓 GDI+ 在轉成預乘格式的 QImage 像素上套用模糊, 回傳處理後的圖片
+        """
 
         result = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         if result.isNull():
@@ -784,6 +796,9 @@ def ensure_thumbnail(
 def _save_cache_png(
     image: QImage, destination: Path, source: Path, original_stat: os.stat_result, cancelled: Callable[[], bool]
 ) -> None:
+    """
+    先將 PNG 寫入暫存檔, 來源大小與修改時間未變且工作未取消時才取代快取檔
+    """
 
     if cancelled():
         raise InterruptedError("縮圖工作已取消")
@@ -898,7 +913,7 @@ class ThumbnailThread(QThread):
 
     def request(self, *requests: ThumbnailRequest, priority: bool = False) -> None:
         """
-        按傳入順序排程, 每個種類各自產生和回傳
+        按傳入順序排程縮圖請求, 優先請求移到佇列前端, 相同請求不重複加入
         """
 
         with self.pending_lock:
@@ -979,6 +994,9 @@ class ThumbnailThread(QThread):
 
 
     def stop(self) -> None:
+        """
+        停止接受縮圖請求, 中斷並喚醒工作執行緒後等候結束
+        """
 
         with self.pending_lock:
 

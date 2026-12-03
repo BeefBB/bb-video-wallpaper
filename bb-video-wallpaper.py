@@ -276,6 +276,9 @@ class MediaImportThread(QThread):
 
 
     def run(self) -> None:
+        """
+        預檢檔案與批次大小後逐檔匯入, 回報整批進度並記錄各檔結果
+        """
 
         try:
 
@@ -444,6 +447,9 @@ class Wallpaper(QWidget):
 
 
     def __init__(self, target_screen: QScreen | None = None) -> None:
+        """
+        初始化指定螢幕的桌布, 失敗時釋放已建立的資源
+        """
 
         super().__init__()
 
@@ -593,7 +599,7 @@ class Wallpaper(QWidget):
 
     def nativeEvent(self, eventType: QByteArray | bytes | bytearray | memoryview, message: int) -> tuple[bool, int]:
         """
-        處理原生 Windows 訊息迴圈
+        收到螢幕電源通知時更新自動暫停狀態, 視窗銷毀時安排重掛
         """
 
         if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
@@ -1018,7 +1024,7 @@ class Wallpaper(QWidget):
 
     def get_auto_pause_reason(self) -> AutoPauseReason | None:
         """
-        依序檢查 螢幕關閉, 電池供電, 視窗最大化, 回傳第一個符合的自動暫停原因
+        依序檢查 螢幕關閉, 電池供電, 視窗覆蓋螢幕工作區, 回傳第一個符合的自動暫停原因
         """
 
         if self.auto_pause_if_screen_off and self.screen_off:
@@ -1121,6 +1127,9 @@ class BackgroundColorMenuStyle(QProxyStyle):
 class Tray:
 
     def __init__(self, app: QApplication) -> None:
+        """
+        建立系統匣選單與背景工作, 連接螢幕增減通知並安排桌布初始化
+        """
 
         self.app = app
         self.app.aboutToQuit.connect(self.shutdown)
@@ -1635,6 +1644,9 @@ class Tray:
 
 
     def pause(self, screen_id: str | None = None) -> None:
+        """
+        暫停指定螢幕或全部螢幕, 多螢幕全部暫停時先播放已停止的影片再暫停
+        """
 
         if screen_id is not None:
             self.follow_controller.detach(screen_id)
@@ -1651,6 +1663,9 @@ class Tray:
 
 
     def stop(self, screen_id: str | None = None) -> None:
+        """
+        停止指定螢幕與其跟隨者或全部螢幕, 並取消本次匯入對這些螢幕的自動套用
+        """
 
         if screen_id is not None:
             self.import_stopped_screens.update(self.follow_controller.graph.subtree(screen_id))
@@ -1710,6 +1725,9 @@ class Tray:
 
 
     def add_scaling_menu(self, menu: QMenu, screen_id: str | None, config: dict) -> None:
+        """
+        建立縮放選單, 完整顯示時依媒體類型加入可用的背景選項
+        """
 
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
         scaling_menu = menu.addMenu(tr("scaling_mode"))
@@ -1921,6 +1939,9 @@ class Tray:
 
 
     def add_follow_menu(self, menu: QMenu, screen_id: str) -> None:
+        """
+        列出其他螢幕供選擇跟隨來源, 勾選目前來源並停用無法跟隨的項目
+        """
 
         follow_menu = menu.addMenu(tr("follow_monitor"))
         sources = self.follow_controller.graph.sources
@@ -2097,6 +2118,9 @@ class Tray:
 
 
     def select_media(self, path: Path, screen_ids: tuple[str, ...], *, imported: bool = False) -> dict | None:
+        """
+        在目標螢幕播放所選媒體, 同步成功切換的螢幕與其跟隨者並保存選取紀錄
+        """
 
         targets = [w for w in self.wallpapers.values() if w.screen_id in screen_ids and not w.is_exiting]
         if self.is_exiting or (not targets and not imported):
@@ -2141,6 +2165,9 @@ class Tray:
 
 
     def add_media(self) -> None:
+        """
+        開啟選檔視窗, 記錄單檔匯入後的套用目標並啟動背景匯入
+        """
 
         if self.is_exiting or self.import_thread is not None:
             return
@@ -2196,6 +2223,9 @@ class Tray:
 
 
     def finish_import(self, worker: MediaImportThread) -> None:
+        """
+        更新匯入選單並回報錯誤, 單檔需自動套用時等待目標螢幕完成重掛
+        """
 
         if self.import_thread is not worker:
             return
@@ -2328,6 +2358,9 @@ class Tray:
 
 
     def set_hardware_decoding(self, mode: str) -> None:
+        """
+        保存硬體解碼模式後重啟, 讀寫設定失敗時還原選單勾選
+        """
 
         if self.is_exiting or mode == self.hardware_decoding:
             self.hardware_decoding_actions[self.hardware_decoding].setChecked(True)
@@ -2350,6 +2383,9 @@ class Tray:
 
 
     def set_auto_pause_option(self, config_key: str, attribute: str, checked: bool) -> bool:
+        """
+        保存自動暫停選項後套用到各螢幕, 回傳是否成功
+        """
 
         if self.is_exiting:
             return False
@@ -2483,6 +2519,9 @@ class Tray:
 
 
 def main() -> int:
+    """
+    檢查是否已有執行中的實例, 等待桌面就緒後啟動系統匣, 退出時處理還原與重啟要求
+    """
 
     global config_store, LANG
 

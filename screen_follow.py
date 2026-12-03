@@ -186,6 +186,9 @@ class FollowController:
 
 
     def restore(self, sources: object) -> None:
+        """
+        還原跟隨關係, 標記需從設定移除的關係並同步群組
+        """
 
         if self.is_exiting:
             return
@@ -214,6 +217,9 @@ class FollowController:
 
 
     def follow(self, follower: str, source: str) -> bool:
+        """
+        建立跟隨關係後同步來源群組, 並重新檢查群組的自動暫停狀態
+        """
 
         if not self.can_follow(follower, source):
             return False
@@ -256,6 +262,9 @@ class FollowController:
 
 
     def remove_screen(self, screen_id: str) -> None:
+        """
+        解除在線螢幕對已移除來源的跟隨, 保存變更並清理待同步的選取紀錄
+        """
 
         if self.is_exiting:
             return
@@ -301,6 +310,10 @@ class FollowController:
     def _synchronize_group(
         self, root: str, config: dict | None, *, selected_path: str | None = None
     ) -> dict | None:
+        """
+        將來源媒體與播放狀態套用至跟隨者, 重掛時延後套用
+        比對影片進度時考慮循環播放, 差距超過容許值才調整
+        """
 
         source = self.wallpapers.get(root)
         followers = self.graph.subtree(root)[1:]
