@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 class FollowWallpaper(PlaybackTarget, Protocol):
 
-    def set_play_media(self, path: Path, /) -> None: ...
+    def set_play_media(self, path: Path, config: dict, /) -> None: ...
 
     def get_playback_time(self) -> int | None: ...
 
@@ -185,13 +185,6 @@ class FollowController:
         self.is_exiting = False
 
 
-    def save(self) -> None:
-
-        config = self.config_store.load()
-        config["screenFollows"] = self.graph.sources
-        self.config_store.save(config)
-
-
     def restore(self, sources: object) -> None:
 
         if self.is_exiting:
@@ -200,8 +193,9 @@ class FollowController:
         self.graph = FollowGraph(sources)
         self.graph.retain_screens(self.wallpapers)
 
-        if self.graph.sources != sources:
-            self.save()
+        if isinstance(sources, dict):
+            for follower in sources.keys() - self.graph.sources.keys():
+                self.config_store.media.follows[follower] = None
 
         self._pending_selection.update(self.graph.sources)
         self.synchronize()
@@ -225,8 +219,8 @@ class FollowController:
             return False
 
         self.graph.follow(follower, source)
+        self.config_store.media.follows[follower] = source
         self._pending_selection.update(self.graph.subtree(follower))
-        self.save()
 
         self.synchronize(source)
         self.check_auto_pause(self.wallpapers[source])
@@ -240,9 +234,25 @@ class FollowController:
             return
 
         if self.graph.detach(screen_id):
-            self.save()
+            self.config_store.media.follows[screen_id] = None
+            self.config_store.media.save()
 
         self._pending_selection.intersection_update(self.graph.sources)
+
+
+    def media_selected(self, screen_ids: list[str], media_path: str, config: dict) -> None:
+        """
+        先解除直接選取螢幕的跟隨, 再同步各自的子螢幕
+        """
+
+        for screen_id in screen_ids:
+            self.config_store.media.set_wallpaper(screen_id, media_path)
+            self.graph.detach(screen_id)
+            self.config_store.media.follows[screen_id] = None
+            self._pending_selection.discard(screen_id)
+
+        for screen_id in screen_ids:
+            self._synchronize_group(screen_id, config, selected_path=media_path)
 
 
     def remove_screen(self, screen_id: str) -> None:
@@ -250,8 +260,11 @@ class FollowController:
         if self.is_exiting:
             return
 
+        before = self.graph.sources
         if self.graph.remove_screen(screen_id, self.wallpapers):
-            self.save()
+            for follower in before.keys() - self.graph.sources.keys():
+                self.config_store.media.follows[follower] = None
+            self.config_store.media.save()
 
         self._pending_selection.intersection_update(self.graph.sources)
 
@@ -279,42 +292,54 @@ class FollowController:
             tuple(dict.fromkeys(self.graph.root(follower) for follower in self.graph.sources))
         )
 
+        config = None
         for root in roots:
-            self._synchronize_group(root)
+            config = self._synchronize_group(root, config)
+        self.config_store.media.save(config)
 
 
-    def _synchronize_group(self, root: str) -> None:
+    def _synchronize_group(
+        self, root: str, config: dict | None, *, selected_path: str | None = None
+    ) -> dict | None:
 
         source = self.wallpapers.get(root)
         followers = self.graph.subtree(root)[1:]
 
         if (
-            source is None or source.is_exiting or source.is_recreating or
+            source is None or source.is_exiting or
             source.current_media is None or not followers
         ):
-            return
+            return config
 
         source_media = source.current_media
+        media_path = selected_path
 
         for screen_id in followers:
             target = self.wallpapers.get(screen_id)
 
-            if target is None or target.is_exiting or target.is_recreating:
+            if target is None or target.is_exiting:
                 continue
 
             try:
                 changed_media = target.current_media != source_media
+                deferred = source.is_recreating or target.is_recreating
 
-                if changed_media:
-                    target.set_play_media(source_media)
+                if not deferred:
+                    if changed_media:
+                        if config is None:
+                            config = self.config_store.load(for_update=True)
+                        target.set_play_media(source_media, config)
 
-                target.apply_playback_state(source.playback_state)
+                    target.apply_playback_state(source.playback_state)
 
-                if changed_media or screen_id in self._pending_selection:
-                    self.config_store.remember_wallpaper(screen_id, source_media)
+                # 重掛只延後播放, 已選的桌布仍屬於這一次操作
+                if selected_path is not None or screen_id in self._pending_selection or (changed_media and not deferred):
+                    if media_path is None:
+                        media_path = self.config_store.relative_media_path(source_media)
+                    self.config_store.media.set_wallpaper(screen_id, media_path)
                     self._pending_selection.discard(screen_id)
 
-                if source.is_image() or source.play_state == "stop":
+                if deferred or source.is_image() or source.play_state == "stop":
                     continue
 
                 source_time = source.get_playback_time()
@@ -334,6 +359,8 @@ class FollowController:
 
             except Exception:
                 logger.exception("同步跟隨螢幕失敗 - %s -> %s", screen_id, root)
+
+        return config
 
 
     def check_auto_pause(self, wallpaper: FollowWallpaper, *, from_timer: bool = False) -> bool:
@@ -360,4 +387,5 @@ class FollowController:
     def shutdown(self) -> None:
 
         self.is_exiting = True
+        self.config_store.media.save()
         self._pending_selection.clear()
