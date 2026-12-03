@@ -677,9 +677,9 @@ def ensure_thumbnail(
     media_dir: Path,
     thumbnail_dir: Path,
     background_dir: Path
-) -> Path:
+) -> QImage:
     """
-    驗證指定成品的快取, 缺少時產生並回傳路徑
+    讀取並驗證快取圖片, 缺少或無效時產生圖片並寫入快取
     """
 
     kind = request.kind
@@ -725,7 +725,7 @@ def ensure_thumbnail(
         cached = QImage(str(destination))
         expected_size = preview_canvas_size or canvas_size
         if not cached.isNull() and (expected_size is None or cached.size() == expected_size):
-            return destination
+            return cached
 
     # 只清理取圖前已存在的快取, 避免刪除其他工作剛產生的新版本
     old_paths = list(directory.glob(f"{source_id}-*"))
@@ -736,11 +736,10 @@ def ensure_thumbnail(
 
     if kind == "thumbnail_ray":
 
-        background_path = ensure_thumbnail(
+        image = ensure_thumbnail(
             replace(request, kind="background_ray", preview_size=None), cancelled,
             media_dir=media_dir, thumbnail_dir=thumbnail_dir, background_dir=background_dir
         )
-        image = QImage(str(background_path))
 
     elif extension in SUPPORTED_IMAGE_EXTENSIONS:
 
@@ -776,6 +775,12 @@ def ensure_thumbnail(
             preview_canvas_size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
         )
 
+    # CMYK 寫入 PNG 時會轉成 RGB, 首次取色也使用相同格式
+    if image.format() == QImage.Format.Format_CMYK8888:
+        image = image.convertToFormat(QImage.Format.Format_RGB32)
+
+    # 快取檔名不含 @2x 等倍率標記, 首次顯示也使用快取的像素尺寸
+    image.setDevicePixelRatio(1.0)
     _save_cache_png(image, destination, path, original_stat, cancelled)
 
     # 保留相同素材版本的其他尺寸與背景
@@ -790,7 +795,7 @@ def ensure_thumbnail(
     except OSError:
         logger.warning("清除舊快取圖片失敗 - %s", path, exc_info=True)
 
-    return destination
+    return image
 
 
 def _save_cache_png(
@@ -968,13 +973,10 @@ class ThumbnailThread(QThread):
 
             try:
 
-                image_path = ensure_thumbnail(
+                image = ensure_thumbnail(
                     request, self.isInterruptionRequested, media_dir=self.media_dir,
                     thumbnail_dir=self.thumbnail_dir, background_dir=self.background_dir
                 )
-                image = QImage(str(image_path))
-                if image.isNull():
-                    raise RuntimeError("無法讀取快取圖片")
 
             except InterruptedError:
                 break

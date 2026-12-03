@@ -178,7 +178,8 @@ class ConfigStore:
                         config = json.loads(candidate, object_pairs_hook=unique_object)
 
                     except json.JSONDecodeError as candidate_error:
-                        next_pending.append((candidate, candidate_error))
+                        if count == 1:
+                            next_pending.append((candidate, candidate_error))
                         continue
 
                     except ValueError:
