@@ -103,8 +103,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\create-vlc-lite.ps1
 
 1. 檢查 Python 虛擬環境, 必要時建立環境並安裝套件
 2. 以 PyInstaller 的 `--onedir`, `--noconsole`, `--uac-admin` 打包主程式, 一併納入直接匯入的模組, 圖示及載入圖片
-3. 複製 VLC-lite 至輸出目錄並改名為 `VLC/`, 另在執行檔旁複製一份 `libvlc.dll`, 再複製語言檔案
-4. 清除根目錄下的 `build/` 與產生的 `BB Video Wallpaper.spec`
+3. 清除 Qt 的 `.qm` 翻譯檔
+4. 複製 VLC-lite 至輸出目錄並改名為 `VLC/`, 另在執行檔旁複製一份 `libvlc.dll`, 再複製語言檔案
+5. 清除根目錄下的 `build/` 與產生的 `BB Video Wallpaper.spec`
 
 主要輸出結構:
 

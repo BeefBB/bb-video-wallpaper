@@ -94,7 +94,7 @@
 
 1. 저장소 복제
 
-```bash
+```
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
@@ -136,15 +136,15 @@ bb-video-wallpaper/
 
 ## 실행 (수동)
 
-```bash
+```
 cd bb-video-wallpaper
 ```
 
 가상 환경 만들기
 
-```bash
+```
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -152,13 +152,13 @@ pip install -r requirements.txt
 
 > 관리자 권한이 필요합니다.
 
-```bash
+```
 py bb-video-wallpaper.py
 ```
 
 앱 빌드
 
-```bash
+```
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
@@ -180,6 +180,12 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+> `build.bat`에 Qt 번역 파일을 삭제하는 명령이 추가되었습니다.
+>
+> ```
+> del "dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+> ```
 
 ## 설치 파일 만들기
 

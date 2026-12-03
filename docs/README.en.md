@@ -94,7 +94,7 @@ Logs record operations, warnings, and errors. Caught exceptions include full sta
 
 1. Clone the repository
 
-```bash
+```
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
@@ -136,15 +136,15 @@ Then double-click `build.bat` to build the app for packaging with Inno Setup.
 
 ## Run Manually
 
-```bash
+```
 cd bb-video-wallpaper
 ```
 
 Create a virtual environment
 
-```bash
+```
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -152,13 +152,13 @@ Run the app directly
 
 > Administrator privileges are required.
 
-```bash
+```
 py bb-video-wallpaper.py
 ```
 
 Build the app
 
-```bash
+```
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
@@ -180,6 +180,12 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+> In `build.bat`, an extra command was added to remove the Qt translation files.
+>
+> ```
+> del "dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+> ```
 
 ## Create the Installer
 

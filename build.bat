@@ -1,8 +1,9 @@
 @echo off
+setlocal
 
 cd /d "%~dp0"
 
-echo [1/5] Check the virtual environment...
+echo [1/6] Check the virtual environment...
 
 if not exist ".venv" (
     echo .venv not found. Creating virtual environment...
@@ -12,7 +13,7 @@ if not exist ".venv" (
 )
 
 echo.
-echo [2/5] Building with PyInstaller...
+echo [2/6] Building with PyInstaller...
 
 .venv\Scripts\pyinstaller.exe --noconfirm --onedir --noconsole --uac-admin ^
  --icon=icon/bb-video-wallpaper.ico ^
@@ -27,7 +28,14 @@ if errorlevel 1 (
 )
 
 echo.
-echo [3/5] Copying VLC files...
+echo [3/6] Remove Qt translation files...
+
+set "qtTranslations=dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+if exist "%qtTranslations%" del /f /q "%qtTranslations%"
+if exist "%qtTranslations%" echo Failed to remove Qt translation files.
+
+echo.
+echo [4/6] Copying VLC files...
 
 xcopy /E /I /Y "VLC-lite" "dist\BB Video Wallpaper\VLC"
 if errorlevel 1 goto copy_failed
@@ -36,13 +44,13 @@ copy /Y "VLC-lite\libvlc.dll" "dist\BB Video Wallpaper\libvlc.dll"
 if errorlevel 1 goto copy_failed
 
 echo.
-echo [4/5] Copying Language files...
+echo [5/6] Copying Language files...
 
 xcopy /E /I /Y "lang" "dist\BB Video Wallpaper\lang"
 if errorlevel 1 goto copy_failed
 
 echo.
-echo [5/5] Cleaning up build files...
+echo [6/6] Cleaning up build files...
 
 timeout /t 3 /nobreak >nul
 

@@ -94,7 +94,7 @@
 
 1. リポジトリをクローンする
 
-```bash
+```
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
@@ -136,15 +136,15 @@ bb-video-wallpaper/
 
 ## 実行（手動）
 
-```bash
+```
 cd bb-video-wallpaper
 ```
 
 仮想環境を作成する
 
-```bash
+```
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -152,13 +152,13 @@ pip install -r requirements.txt
 
 > 管理者権限が必要です。
 
-```bash
+```
 py bb-video-wallpaper.py
 ```
 
 アプリをビルドする
 
-```bash
+```
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
@@ -180,6 +180,12 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+> `build.bat` に、Qt の翻訳ファイルを削除するコマンドが追加されました。
+>
+> ```
+> del "dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+> ```
 
 ## インストーラーの作成
 

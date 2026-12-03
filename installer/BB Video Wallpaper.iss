@@ -81,6 +81,8 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""BBVideoWallpaper"" /F
 Type: files; Name: "{app}\install-language.ini"
 
 [InstallDelete]
+Type: files; Name: "{app}\_internal\PySide6\translations\*.qm"
+
 Type: files; Name: "{app}\VLC\plugins\access\libaccess_mms_plugin.dll"
 Type: files; Name: "{app}\VLC\plugins\access\libaccess_srt_plugin.dll"
 Type: files; Name: "{app}\VLC\plugins\access\libaccess_wasapi_plugin.dll"

@@ -94,7 +94,7 @@
 
 1. 拉取
 
-```bash
+```
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
@@ -136,15 +136,15 @@ bb-video-wallpaper/
 
 ## 執行 (手動)
 
-```bash
+```
 cd bb-video-wallpaper
 ```
 
 建立虛擬環境
 
-```bash
+```
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -152,13 +152,13 @@ pip install -r requirements.txt
 
 > 需要管理員權限
 
-```bash
+```
 py bb-video-wallpaper.py
 ```
 
 編譯
 
-```bash
+```
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
@@ -180,6 +180,12 @@ Folder/
  ├─ BB Video Wallpaper.exe
  └─ libvlc.dll
 ```
+
+> 在 `build.bat` 中，額外多了清除 Qt 翻譯檔的指令
+>
+> ```
+> del "dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+> ```
 
 ## 打包成安裝檔
 
