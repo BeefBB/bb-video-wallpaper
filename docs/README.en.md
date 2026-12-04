@@ -24,11 +24,11 @@ Store your wallpapers in a single folder, making it easy to switch between them 
 
 # Usage
 
-1. Right-click the system tray icon and choose "Add Video"
+1. Right-click the system tray icon and choose "Add Wallpaper"
 2. Select a video or image
-3. Use "Select Video" to switch wallpapers afterward
+3. Use "Select Wallpaper" to switch wallpapers afterward
 
-You can also use "Open Video Folder" to add videos or images manually, then choose one from "Select Video".  
+You can also use "Open Wallpaper Folder" to add videos or images manually, then choose one from "Select Wallpaper".  
 
 > "Clear History" clears recent history while keeping the current wallpaper. It does not delete any files.  
 
@@ -41,12 +41,12 @@ You can also use "Open Video Folder" to add videos or images manually, then choo
 - Which formats are supported?
   - Video: `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`
   - Images: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp`
-- How do I delete a video?
-  - You can't delete videos directly from the menu. Choose "Open Video Folder" and delete the file manually.
-- Why didn't my wallpaper change after I added a video?
+- How do I delete a wallpaper?
+  - You can't delete wallpapers directly from the menu. Choose "Open Wallpaper Folder" and delete the file manually.
+- Why didn't my wallpaper change after I added a wallpaper?
   - With one monitor, a wallpaper is applied automatically only when you import a single file.
-  - With multiple monitors, a wallpaper is applied automatically only when you import a single file and the video folder previously contained no supported videos or images.
-  - In other cases, apply it manually from "Select Video" or the menu for each monitor.
+  - With multiple monitors, a wallpaper is applied automatically only when you import a single file and the wallpaper folder previously contained no supported videos or images.
+  - In other cases, apply it manually from "Select Wallpaper" or the menu for each monitor.
 - Can I use different wallpapers on two monitors?
   - Yes. Choose a wallpaper for each monitor from its menu in the system tray.
   - To make one monitor switch wallpapers along with another, choose "Follow Monitor" in its menu, then select the monitor to follow.
@@ -57,7 +57,7 @@ You can also use "Open Video Folder" to add videos or images manually, then choo
   - The default "Fill" mode centers and crops the wallpaper so it covers the screen.
   - Try the other options under "Scaling Mode".
 - Can I import several files at once?
-  - Yes. "Add Video" lets you select multiple videos or images.
+  - Yes. "Add Wallpaper" lets you select multiple videos or images.
 - Is there a size limit when importing multiple files?
   - The default total size limit for a batch import is 30 GiB. There is no total size limit when importing a single file.
 - What happens to files already imported if I click "Cancel Import" during a batch import?
@@ -67,7 +67,7 @@ You can also use "Open Video Folder" to add videos or images manually, then choo
 - What if the video shows a black screen or stutters?
   - Try another mode under "Advanced" > "Hardware Decoding (Will Restart Automatically)".
 - Where are the wallpaper files stored?
-  - Choose "Open Video Folder" from the system tray to see the wallpaper files.
+  - Choose "Open Wallpaper Folder" from the system tray to see the wallpaper files.
   - All data files are stored in `%LOCALAPPDATA%\BB\BB Video Wallpaper\`.
 - Are imported wallpapers kept after uninstalling?
   - Yes. The data files remain in `%LOCALAPPDATA%\BB\BB Video Wallpaper\`.
