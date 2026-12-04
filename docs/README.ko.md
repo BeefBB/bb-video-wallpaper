@@ -240,7 +240,6 @@ VLC 배경화면 재생 옵션 |  | 오디오 비활성화, 동영상 제목 숨
 바탕 화면이 준비되지 않았을 때 재연결 대기 시간 |  | 2 s
 배경화면 재연결 실패 후 재시도 간격 |  | 2 s
 배경화면 재연결 실패 후 최대 재시도 횟수 |  | 재시도 2회, 최초 시도를 포함해 총 3회
-VLC 중지 시 깨우기 간격 |  | 0.05 s
 시작 시 바탕 화면 준비 상태 확인 간격 |  | 1 s
 시작 시 바탕 화면 준비 대기 시간 제한 |  | 120 s
 알림 표시 시간 |  | 3 s
@@ -255,14 +254,11 @@ VLC 중지 시 깨우기 간격 |  | 0.05 s
 썸네일 너비 |  | `previewSize * 100` px, 높이는 미디어의 종횡비에 맞춰 조정; 필요한 크기만 생성하고 각각 캐시
 썸네일 형식 및 품질 |  | PNG
 썸네일용 VLC 옵션 |  | 하드웨어 디코딩 (`--avcodec-hw=none`), 오디오, 동영상 제목 및 OSD 비활성화, `--quiet` 활성화
+이미지 한 장당 메모리 할당 한도 |  | 512 MiB, 정지 이미지 디코딩과 동영상 썸네일용 프레임 캡처에 적용
 동영상 정보 분석 제한 시간 |  | 5 s
 동영상 프레임 캡처 제한 시간 |  | 10 s
-분석 및 캡처 대기 중 확인 간격 |  | 0.05 s
 동영상 썸네일에 사용할 프레임 |  | 처음 디코딩된 프레임
-지원하는 동영상 확장자 | SUPPORTED_VIDEO_EXTENSIONS | .mp4, .mkv, .webm, .mov, .avi
-지원하는 이미지 확장자 | SUPPORTED_IMAGE_EXTENSIONS | .jpg, .jpeg, .png, .bmp, .webp
 가져오기 시 추가로 확보할 여유 공간 | IMPORT_RESERVE_BYTES | 200 MiB
-가져오기 읽기 블록 크기 |  | SHA-256 계산과 파일 복사 모두 1 MiB
 최대화 감지 경계 허용값 | FULLSCREEN_MARGIN | 4 px, 모니터 작업 영역을 기준으로 판단
 최대화 감지에서 제외할 창 제목 | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
 최대화 감지에서 제외할 창 클래스 | SHELL_CLASSES | `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`

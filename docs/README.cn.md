@@ -240,7 +240,6 @@ VLC 壁纸播放参数 |  | 关闭音频, 不显示视频标题, 循环播放参
 桌面未就绪时的重新挂载等待 |  | 2 s
 壁纸重新挂载失败重试间隔 |  | 2 s
 壁纸重新挂载失败重试上限 |  | 2 次, 含首次共 3 次
-停止 VLC 时的唤醒间隔 |  | 0.05 s
 启动时检查桌面就绪的间隔 |  | 1 s
 启动时等待桌面超时 |  | 120 s
 通知显示时间 |  | 3 s
@@ -255,14 +254,11 @@ VLC 壁纸播放参数 |  | 关闭音频, 不显示视频标题, 循环播放参
 缩略图宽度 |  | `previewSize * 100` px, 高度按媒体比例缩放, 各尺寸按需生成并共存
 缩略图格式和质量 |  | PNG
 缩略图 VLC 参数 |  | 关闭硬件解码 (`--avcodec-hw=none`), 音频, 视频标题和 OSD, 启用 `--quiet`
+单张图像内存分配上限 |  | 512 MiB, 适用于静态图片解码与视频缩略图帧提取
 视频信息解析超时 |  | 5 s
 视频画面捕获超时 |  | 10 s
-解析与捕获等待检查间隔 |  | 0.05 s
 视频缩略图捕获画面 |  | 第一个解码画面
-支持的视频扩展名 | SUPPORTED_VIDEO_EXTENSIONS | .mp4, .mkv, .webm, .mov, .avi
-支持的图片扩展名 | SUPPORTED_IMAGE_EXTENSIONS | .jpg, .jpeg, .png, .bmp, .webp
 导入时额外预留空间 | IMPORT_RESERVE_BYTES | 200 MiB
-导入读取块大小 |  | SHA-256 计算和文件复制均为 1 MiB
 最大化检测边界容许值 | FULLSCREEN_MARGIN | 4 px, 按屏幕工作区域判断
 最大化检测排除的窗口标题 | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
 最大化检测排除的窗口类 | SHELL_CLASSES | `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`

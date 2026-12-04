@@ -240,7 +240,6 @@ VLC 桌布播放參數         |                            | 關閉音訊, 不�
 桌面未就緒時的重掛等待   |                            | 2 s
 桌布重掛失敗重試間隔     |                            | 2 s
 桌布重掛失敗重試上限     |                            | 2 次, 含首次共 3 次
-停止 VLC 時的喚醒間隔    |                            | 0.05 s
 啟動時檢查桌面就緒的間隔 |                            | 1 s
 啟動時等待桌面逾時       |                            | 120 s
 通知顯示時間             |                            | 3 s
@@ -255,14 +254,11 @@ VLC 桌布播放參數         |                            | 關閉音訊, 不�
 縮圖 寬度                |                            | `previewSize * 100` px, 高度依媒體比例, 各尺寸按需產生並共存
 縮圖 格式, 品質          |                            | PNG
 縮圖 VLC 參數            |                            | 關閉硬體解碼 (`--avcodec-hw=none`), 音訊, 影片標題與 OSD, 啟用 `--quiet`
+單張影像配置上限         |                            | 512 MiB, 適用於靜態圖片解碼與影片縮圖取幀
 影片資訊解析逾時         |                            | 5 s
 影片畫面擷取逾時         |                            | 10 s
-解析與擷取等待檢查間隔   |                            | 0.05 s
 影片縮圖擷取畫面         |                            | 第一個解碼畫面
-支援影片副檔名           | SUPPORTED_VIDEO_EXTENSIONS | .mp4, .mkv, .webm, .mov, .avi
-支援圖片副檔名           | SUPPORTED_IMAGE_EXTENSIONS | .jpg, .jpeg, .png, .bmp, .webp
 匯入時額外預留空間       | IMPORT_RESERVE_BYTES       | 200 MiB
-匯入讀取區塊大小         |                            | SHA-256 計算與檔案複製皆為 1 MiB
 最大化偵測邊界容許值     | FULLSCREEN_MARGIN          | 4 px, 以螢幕工作區域判定
 最大化偵測排除視窗標題   | WINDOW_TITLE_BLACKLIST     | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
 最大化偵測排除視窗類別   | SHELL_CLASSES              | `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`

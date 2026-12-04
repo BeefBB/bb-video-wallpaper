@@ -240,7 +240,6 @@ Default wallpaper reattachment delay |  | 0.2 s
 Reattachment wait when the desktop is not ready |  | 2 s
 Retry interval after wallpaper reattachment fails |  | 2 s
 Wallpaper reattachment retry limit |  | 2 retries, 3 attempts in total including the initial attempt
-Wake interval when stopping VLC |  | 0.05 s
 Desktop readiness check interval on startup |  | 1 s
 Desktop readiness timeout on startup |  | 120 s
 Notification display duration |  | 3 s
@@ -255,14 +254,11 @@ Fallback when the loading image cannot be loaded |  | Width `previewSize * 100` 
 Thumbnail width |  | `previewSize * 100` px, height follows the media aspect ratio; sizes are generated on demand and cached separately
 Thumbnail format and quality |  | PNG
 VLC thumbnail options |  | Hardware decoding (`--avcodec-hw=none`), audio, video titles, and OSD disabled; `--quiet` enabled
+Image memory allocation limit |  | 512 MiB per image, applied when decoding still images or capturing video frames for thumbnails
 Video metadata parsing timeout |  | 5 s
 Video frame capture timeout |  | 10 s
-Polling interval while parsing or capturing |  | 0.05 s
 Frame used for video thumbnails |  | First decoded frame
-Supported video file extensions | SUPPORTED_VIDEO_EXTENSIONS | .mp4, .mkv, .webm, .mov, .avi
-Supported image file extensions | SUPPORTED_IMAGE_EXTENSIONS | .jpg, .jpeg, .png, .bmp, .webp
 Additional disk space reserved for imports | IMPORT_RESERVE_BYTES | 200 MiB
-Import read chunk size |  | 1 MiB for both SHA-256 calculation and file copying
 Maximized window detection edge tolerance | FULLSCREEN_MARGIN | 4 px, based on the monitor work area
 Window titles excluded from maximized window detection | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
 Window classes excluded from maximized window detection | SHELL_CLASSES | `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`
