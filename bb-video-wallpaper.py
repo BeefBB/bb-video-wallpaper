@@ -1425,13 +1425,19 @@ class Tray:
         self.follow_controller.restore(self.saved_follows)
         self.saved_follows = {}
 
-        if not self.restore_playback_action.isChecked():
-            for screen_id, wallpaper in self.wallpapers.items():
-                if wallpaper.play_state != "stop" and wallpaper.playback_state.requested_state == "play":
-                    config_store.media.playback_states[screen_id] = "play"
-            config_store.media.save()
-
+        self._remember_default_playback()
         self.rebuild_screen_menus()
+
+
+    def _remember_default_playback(self, screen_id: str | None = None) -> None:
+
+        if self.restore_playback_action.isChecked():
+            return
+
+        for wallpaper in self.get_wallpapers(screen_id):
+            if wallpaper.play_state != "stop" and wallpaper.playback_state.requested_state == "play":
+                config_store.media.playback_states[wallpaper.screen_id] = "play"
+        config_store.media.save()
 
 
     def add_screen(self, screen: QScreen, *, refresh: bool = True) -> None:
@@ -1471,6 +1477,7 @@ class Tray:
 
         if refresh:
             self.follow_controller.restore(self.follow_controller.graph.sources)
+            self._remember_default_playback(wallpaper.screen_id)
             self.rebuild_screen_menus()
 
 
