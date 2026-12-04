@@ -22,7 +22,7 @@ import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
 from media_preview import MediaPreviewMenu
-from playback import AutoPauseReason, PlaybackState, update_auto_pause
+from playback import AutoPauseReason, PlaybackCommand, PlaybackState, update_auto_pause
 from screen_follow import AutoPauseHandler, FollowController
 from thumbnails import (
     SUPPORTED_VIDEO_EXTENSIONS,
@@ -561,18 +561,25 @@ class Wallpaper(QWidget):
         # 掛載到桌布
         self.attach_to_desktop()
 
-        # 播放
+        # 載入初始桌布
         if initial_media:
 
             try:
                 self.set_play_media(initial_media, config)
-                self.manual_play()
+                state: PlaybackCommand = "play"
+                if config["restorePlaybackState"]:
+                    saved_states = config["screenPlaybackStates"] | config_store.media.playback_states
+                    state = saved_states.get(self.screen_id, "play")
+                self.playback_state = PlaybackState(state)
+                # 跟隨者等螢幕列舉完成, 再依來源或自己的紀錄開始輸出
+                if self.screen_id not in config["screenFollows"]:
+                    self.apply_playback_state()
 
                 if self.screen_id not in screen_wallpapers:
                     config_store.media.set_wallpaper(self.screen_id, config_store.relative_media_path(initial_media))
                     config_store.media.save(config)
 
-                logger.info("初始 - 播放")
+                logger.info("初始桌布 - %s", initial_media)
 
             except Exception:
                 logger.exception("載入初始桌布時發生錯誤 - %s", initial_media)
@@ -695,6 +702,7 @@ class Wallpaper(QWidget):
             return
 
         self.apply_playback_state(PlaybackState("play"), force=True)
+        config_store.media.playback_states[self.screen_id] = "play"
         logger.info("手動 - 播放")
 
 
@@ -709,6 +717,7 @@ class Wallpaper(QWidget):
             self.play_state != "stop"
         ):
             self.apply_playback_state(PlaybackState("pause"))
+            config_store.media.playback_states[self.screen_id] = "pause"
 
         logger.info("手動 - 暫停")
 
@@ -719,6 +728,7 @@ class Wallpaper(QWidget):
         """
 
         self.apply_playback_state(PlaybackState("stop"), force=True)
+        config_store.media.playback_states[self.screen_id] = "stop"
         logger.info("手動 - 停止")
 
 
@@ -875,9 +885,9 @@ class Wallpaper(QWidget):
         logger.info("螢幕解析度變更 - %s, 安排重新掛載桌布", geometry)
 
 
-    def set_play_media(self, path: Path, config: dict) -> None:
+    def set_play_media(self, path: Path, config: dict, *, state: PlaybackState | None = None) -> None:
         """
-        設定播放的媒體檔案, 停止目前的輸出, 保留原本的播放或停止狀態
+        停止目前輸出並設定媒體, 未指定狀態時沿用目前的播放要求
         """
 
         if self.is_exiting:
@@ -901,7 +911,7 @@ class Wallpaper(QWidget):
         self.apply_scaling(config)
         logger.info("設定播放的媒體檔案 - %s", path)
 
-        self.apply_playback_state()
+        self.apply_playback_state(state)
         self.media_changed.emit()
 
 
@@ -1303,7 +1313,7 @@ class Tray:
             # triggered 前已切換勾選, 保存失敗時還原
             action.triggered.connect(
                 lambda checked, key=config_key, attr=attribute, item=action: item.setChecked(
-                    checked if self.set_auto_pause_option(key, attr, checked) else not checked
+                    checked if self.set_playback_option(key, checked, attr) else not checked
                 )
             )
 
@@ -1318,6 +1328,15 @@ class Tray:
 
         self.options_menu.addAction(startup_action)
         self.options_menu.aboutToShow.connect(lambda: startup_action.setChecked(task_exists()))
+
+        self.restore_playback_action = self.options_menu.addAction(tr("restore_playback_state"))
+        self.restore_playback_action.setCheckable(True)
+        self.restore_playback_action.setChecked(config["restorePlaybackState"])
+        self.restore_playback_action.triggered.connect(
+            lambda checked: self.restore_playback_action.setChecked(
+                checked if self.set_playback_option("restorePlaybackState", checked) else not checked
+            )
+        )
         # ################
 
         # "進階"選單
@@ -1405,6 +1424,13 @@ class Tray:
 
         self.follow_controller.restore(self.saved_follows)
         self.saved_follows = {}
+
+        if not self.restore_playback_action.isChecked():
+            for screen_id, wallpaper in self.wallpapers.items():
+                if wallpaper.play_state != "stop" and wallpaper.playback_state.requested_state == "play":
+                    config_store.media.playback_states[screen_id] = "play"
+            config_store.media.save()
+
         self.rebuild_screen_menus()
 
 
@@ -1636,7 +1662,7 @@ class Tray:
         for wallpaper in self.get_wallpapers(screen_id):
             wallpaper.manual_play()
 
-        self.follow_controller.synchronize(screen_id)
+        self.follow_controller.synchronize(screen_id, remember_playback=True)
 
 
     def pause(self, screen_id: str | None = None) -> None:
@@ -1650,7 +1676,7 @@ class Tray:
         for wallpaper in self.get_wallpapers(screen_id):
             wallpaper.manual_pause()
 
-        self.follow_controller.synchronize(screen_id)
+        self.follow_controller.synchronize(screen_id, remember_playback=True)
 
 
     def stop(self, screen_id: str | None = None) -> None:
@@ -1669,7 +1695,7 @@ class Tray:
         for wallpaper in self.get_wallpapers(screen_id):
             wallpaper.manual_stop()
 
-        self.follow_controller.synchronize(screen_id)
+        self.follow_controller.synchronize(screen_id, remember_playback=True)
 
 
     def refresh_language_menu(self) -> None:
@@ -2373,16 +2399,16 @@ class Tray:
         self.restart()
 
 
-    def set_auto_pause_option(self, config_key: str, attribute: str, checked: bool) -> bool:
+    def set_playback_option(self, config_key: str, checked: bool, attribute: str | None = None) -> bool:
         """
-        保存自動暫停選項後套用到各螢幕, 回傳是否成功
+        保存播放選項, 有對應屬性時即時套用到各螢幕
         """
 
         if self.is_exiting:
             return False
 
         try:
-            config = config_store.load()
+            config = config_store.load(for_update=True)
         except OSError:
             return False
 
@@ -2390,8 +2416,9 @@ class Tray:
         if not config_store.save(config):
             return False
 
-        for wallpaper in self.get_wallpapers():
-            setattr(wallpaper, attribute, checked)
+        if attribute is not None:
+            for wallpaper in self.get_wallpapers():
+                setattr(wallpaper, attribute, checked)
 
         return True
 

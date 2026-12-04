@@ -94,5 +94,6 @@
   "size_small": "小",
   "size_smallest": "极小",
   "startup": "开机自动启动",
+  "restore_playback_state": "在重新启动后恢复播放状态",
   "already_running_message": "程序已经在后台运行中!!\n请从系统托盘查看"
 }

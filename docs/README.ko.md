@@ -213,6 +213,8 @@ Folder/
 여러 파일 선택 시 총 크기 제한 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 양의 정수
 최근 사용 기록 | "recentVideo" | [], 0-20개
 모니터별 배경화면 | "screenWallpapers" | {}
+다시 시작한 후 재생 상태 복원 | "restorePlaybackState" | true
+모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
 모니터 따라가기 관계 | "screenFollows" | {}
 따라가는 모니터의 정기 동기화 간격 | "followSyncIntervalMs" | 60000 ms, 1000-600000
 따라가는 모니터의 동기화 오차 허용값 | "followSyncToleranceMs" | 500 ms, 0-10000

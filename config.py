@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from shutil import copyfileobj
 
+from playback import PlaybackCommand
 from screen_follow import FollowGraph, valid_screen_id
 from thumbnails import get_ray_mode
 
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 CONFIG_DEFAULTS = {
+    "restorePlaybackState": True,
     "autoPauseIfFullscreen": True,
     "autoPauseIfScreenOff": True,
     "autoPauseIfOnBattery": False,
@@ -28,7 +30,7 @@ CONFIG_DEFAULTS = {
 
 CONFIG_KEYS = set(CONFIG_DEFAULTS) | {
     "fontSize", "recentDisplayCount", "previewSize", "language", "recentVideo",
-    "screenWallpapers", "screenFollows", "scalingMode", "backgroundColor", "hardwareDecoding",
+    "screenWallpapers", "screenPlaybackStates", "screenFollows", "scalingMode", "backgroundColor", "hardwareDecoding",
     "maxBatchImportKiB", "previewDelayMs", "previewResetDelayMs", "previewAnimationDurationMs",
     "fullscreenDetectionDelayMs", "autoPauseCheckIntervalMs",
     "followSyncIntervalMs", "followSyncToleranceMs", "followRestoreDelayMs",
@@ -271,7 +273,7 @@ class ConfigStore:
 
         config = raw.copy()
 
-        # 自動暫停選項, 使用布林值
+        # 開關選項, 使用布林值
         for key, default in CONFIG_DEFAULTS.items():
 
             if key not in config:
@@ -430,6 +432,20 @@ class ConfigStore:
 
         config["screenWallpapers"] = normalized_wallpapers
 
+        playback_states = config.get("screenPlaybackStates", {})
+        states = {}
+        if isinstance(playback_states, dict):
+            for screen_id, state in playback_states.items():
+                if (
+                    not valid_screen_id(screen_id) or screen_id in CONFIG_KEYS or
+                    state not in ("play", "pause", "stop")
+                ):
+                    report("設定欄位 screenPlaybackStates.%s 無效, 已移除", screen_id)
+                    continue
+                states[screen_id] = state
+        else:
+            report("設定欄位 screenPlaybackStates 必須是物件, 使用空物件")
+        config["screenPlaybackStates"] = states
 
         for key in ("scalingMode", "backgroundColor"):
             entries = config.get(key, {})
@@ -605,13 +621,14 @@ class ConfigStore:
 
 class MediaChanges:
     """
-    在主執行緒收集尚未寫入的桌布選擇, 重試時套用到最新設定
+    在主執行緒收集桌布選擇與播放狀態的變更, 重試時套用到最新設定
     """
 
     def __init__(self, store: ConfigStore) -> None:
 
         self.store = store
         self.wallpapers: dict[str, str] = {}
+        self.playback_states: dict[str, PlaybackCommand] = {}
         self.follows: dict[str, str | None] = {}
         self.recent: list[str] = []
         self.history_cleared = False
@@ -620,7 +637,7 @@ class MediaChanges:
     @property
     def pending(self) -> bool:
 
-        return bool(self.wallpapers or self.follows or self.recent or self.history_cleared)
+        return bool(self.wallpapers or self.playback_states or self.follows or self.recent or self.history_cleared)
 
 
     def set_wallpaper(self, screen_id: str, media_path: str) -> None:
@@ -658,6 +675,7 @@ class MediaChanges:
 
         updated = config.copy()
         updated["screenWallpapers"] = config["screenWallpapers"] | self.wallpapers
+        updated["screenPlaybackStates"] = config["screenPlaybackStates"] | self.playback_states
         follows = config["screenFollows"].copy()
         for follower, source in self.follows.items():
             if source is None:
@@ -675,6 +693,7 @@ class MediaChanges:
             return config
 
         self.wallpapers.clear()
+        self.playback_states.clear()
         self.follows.clear()
         self.recent.clear()
         self.history_cleared = False

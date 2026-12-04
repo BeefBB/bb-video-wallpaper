@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, TypeGuard, cast
 
-from playback import PlaybackTarget, update_auto_pause
+from playback import PlaybackState, PlaybackTarget, update_auto_pause
 
 if TYPE_CHECKING:
     from config import ConfigStore
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 class FollowWallpaper(PlaybackTarget, Protocol):
 
-    def set_play_media(self, path: Path, config: dict, /) -> None: ...
+    def set_play_media(self, path: Path, config: dict, /, *, state: PlaybackState | None = None) -> None: ...
 
     def get_playback_time(self) -> int | None: ...
 
@@ -200,6 +200,16 @@ class FollowController:
             for follower in sources.keys() - self.graph.sources.keys():
                 self.config_store.media.follows[follower] = None
 
+        # 來源離線或沒有媒體時, 先套用本機狀態, 再同步仍跟隨它的螢幕
+        for screen_id, wallpaper in self.wallpapers.items():
+            source = self.wallpapers[self.graph.root(screen_id)]
+            if wallpaper.is_recreating or (wallpaper is not source and source.current_media is not None):
+                continue
+            try:
+                wallpaper.apply_playback_state()
+            except Exception:
+                logger.exception("套用螢幕初始播放狀態失敗 - %s", screen_id)
+
         self._pending_selection.update(self.graph.sources)
         self.synchronize()
 
@@ -228,7 +238,7 @@ class FollowController:
         self.config_store.media.follows[follower] = source
         self._pending_selection.update(self.graph.subtree(follower))
 
-        self.synchronize(source)
+        self.synchronize(source, remember_playback=True)
         self.check_auto_pause(self.wallpapers[source])
 
         return True
@@ -241,7 +251,6 @@ class FollowController:
 
         if self.graph.detach(screen_id):
             self.config_store.media.follows[screen_id] = None
-            self.config_store.media.save()
 
         self._pending_selection.intersection_update(self.graph.sources)
 
@@ -258,7 +267,7 @@ class FollowController:
             self._pending_selection.discard(screen_id)
 
         for screen_id in screen_ids:
-            self._synchronize_group(screen_id, config, selected_path=media_path)
+            self._synchronize_group(screen_id, config, selected_path=media_path, remember_playback=True)
 
 
     def remove_screen(self, screen_id: str) -> None:
@@ -288,7 +297,7 @@ class FollowController:
             self.synchronize(screen_id)
 
 
-    def synchronize(self, screen_id: str | None = None) -> None:
+    def synchronize(self, screen_id: str | None = None, *, remember_playback: bool = False) -> None:
         """
         在 Qt 主執行緒連續套用群組
         """
@@ -303,12 +312,12 @@ class FollowController:
 
         config = None
         for root in roots:
-            config = self._synchronize_group(root, config)
+            config = self._synchronize_group(root, config, remember_playback=remember_playback)
         self.config_store.media.save(config)
 
 
     def _synchronize_group(
-        self, root: str, config: dict | None, *, selected_path: str | None = None
+        self, root: str, config: dict | None, *, selected_path: str | None = None, remember_playback: bool = False
     ) -> dict | None:
         """
         將來源媒體與播放狀態套用至跟隨者, 重掛時延後套用
@@ -336,14 +345,19 @@ class FollowController:
             try:
                 changed_media = target.current_media != source_media
                 deferred = source.is_recreating or target.is_recreating
+                previous_request = target.playback_state.requested_state
 
                 if not deferred:
                     if changed_media:
                         if config is None:
                             config = self.config_store.load(for_update=True)
-                        target.set_play_media(source_media, config)
+                        target.set_play_media(source_media, config, state=source.playback_state)
+                    else:
+                        target.apply_playback_state(source.playback_state)
 
-                    target.apply_playback_state(source.playback_state)
+                requested = source.playback_state.requested_state
+                if remember_playback or (not deferred and previous_request != requested):
+                    self.config_store.media.playback_states[screen_id] = requested
 
                 # 重掛只延後播放, 已選的桌布仍屬於這一次操作
                 if selected_path is not None or screen_id in self._pending_selection or (changed_media and not deferred):

@@ -94,5 +94,6 @@
   "size_small": "작게",
   "size_smallest": "아주 작게",
   "startup": "Windows 시작 시 자동 실행",
+  "restore_playback_state": "다시 시작한 후 재생 상태 복원",
   "already_running_message": "프로그램이 이미 백그라운드에서 실행 중입니다!\n시스템 트레이를 확인하세요"
 }

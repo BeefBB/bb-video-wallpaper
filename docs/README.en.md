@@ -213,6 +213,8 @@ Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-10000
 Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer
 Recently used media | "recentVideo" | [], 0-20 entries
 Wallpaper for each monitor | "screenWallpapers" | {}
+Restore playback state after restart | "restorePlaybackState" | true
+Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
 Monitor follow relationships | "screenFollows" | {}
 Periodic synchronization interval for following monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
 Playback synchronization tolerance for following monitors | "followSyncToleranceMs" | 500 ms, 0-10000

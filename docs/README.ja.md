@@ -213,6 +213,8 @@ Folder/
 複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数
 最近の使用履歴 | "recentVideo" | [], 0-20 件
 各モニターの壁紙 | "screenWallpapers" | {}
+再起動後に再生状態を復元 | "restorePlaybackState" | true
+各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
 モニターの追従関係 | "screenFollows" | {}
 追従モニターの定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
 追従モニターの同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000

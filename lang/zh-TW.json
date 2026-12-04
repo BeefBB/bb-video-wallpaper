@@ -94,5 +94,6 @@
   "size_small": "小",
   "size_smallest": "極小",
   "startup": "開機自動啟動",
+  "restore_playback_state": "在重新啟動後恢復播放狀態",
   "already_running_message": "程式已經在背景執行中!!\n從系統匣查看它"
 }

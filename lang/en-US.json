@@ -94,5 +94,6 @@
   "size_small": "Small",
   "size_smallest": "Extra Small",
   "startup": "Start with Windows",
+  "restore_playback_state": "Restore playback state after restart",
   "already_running_message": "The program is already running in the background!!\nCheck the system tray"
 }

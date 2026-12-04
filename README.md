@@ -213,6 +213,8 @@ Folder/
 多選匯入總大小上限       | "maxBatchImportKiB"          | 31457280 KiB (30 GiB), 正整數
 最近使用紀錄             | "recentVideo"                | [], 0-20
 各螢幕桌布               | "screenWallpapers"           | {}
+在重新啟動後恢復播放狀態 | "restorePlaybackState"       | true
+各螢幕手動播放狀態       | "screenPlaybackStates"       | {}, 各螢幕可為 play, pause 或 stop
 螢幕跟隨關係             | "screenFollows"              | {}
 跟隨螢幕定期同步間隔     | "followSyncIntervalMs"       | 60000 ms, 1000-600000
 跟隨螢幕同步誤差容許值   | "followSyncToleranceMs"      | 500 ms, 0-10000
