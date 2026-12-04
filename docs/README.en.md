@@ -4,8 +4,8 @@
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | English**
 
-Play videos as your desktop wallpaper while keeping it lightweight and simple to manage.  
-Store your wallpapers in a single folder, making it easy to switch between them at any time.  
+Play videos as your desktop wallpaper while keeping it lightweight and simple to manage.\
+Store your wallpapers in a single folder, making it easy to switch between them at any time.
 
 - Lightweight (~200 MiB)
 - Keep a history of recently used wallpapers
@@ -28,9 +28,9 @@ Store your wallpapers in a single folder, making it easy to switch between them 
 2. Select a video or image
 3. Use "Select Wallpaper" to switch wallpapers afterward
 
-You can also use "Open Wallpaper Folder" to add videos or images manually, then choose one from "Select Wallpaper".  
+You can also use "Open Wallpaper Folder" to add videos or images manually, then choose one from "Select Wallpaper".
 
-> "Clear History" clears recent history while keeping the current wallpaper. It does not delete any files.  
+> "Clear History" clears recent history while keeping the current wallpaper. It does not delete any files.
 
 ## Q & A
 
@@ -74,14 +74,12 @@ You can also use "Open Wallpaper Folder" to add videos or images manually, then 
 
 ## Advanced Usage
 
-You can change many of the defaults in **BB Video Wallpaper**.\
-Choose "Advanced" > "Open Configuration File" or open `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`.\
+You can change many of the defaults in **BB Video Wallpaper**. Choose "Advanced" > "Open Configuration File" or open `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`.\
 See [Default Values](#default-values) below.
 
 ## Logs
 
-If you encounter a problem, check `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`.  
-Logs record operations, warnings, and errors. Caught exceptions include full stack traces.  
+If you encounter a problem, check `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`. Logs record operations, warnings, and errors. Caught exceptions include full stack traces.
 
 # Want to Build It Yourself?
 
@@ -132,6 +130,9 @@ Double-click `run.bat` to launch the app.
 Right-click `create-vlc-lite.ps1` and select "Run with PowerShell" to create `VLC-lite\`.\
 Then double-click `build.bat` to build the app for packaging with Inno Setup.
 
+> `run.bat` and `build.bat` use the `python` command.\
+> If you run into problems, you may need to replace `python -m venv .venv` with `py -m venv .venv` in the scripts.
+
 > Running `create-vlc-lite.ps1` deletes any existing `VLC-lite\` folder.
 
 ## Run Manually
@@ -143,9 +144,9 @@ cd bb-video-wallpaper
 Create a virtual environment
 
 ```
-py -m venv .venv
+python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 Run the app directly
@@ -153,7 +154,7 @@ Run the app directly
 > Administrator privileges are required.
 
 ```
-py bb-video-wallpaper.py
+python bb-video-wallpaper.py
 ```
 
 Build the app
@@ -162,23 +163,22 @@ Build the app
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
-After building, the output will be in `./dist`.  
-Then place `lang/`, `VLC/`, and `libvlc.dll` next to the `.exe`.  
+After building, the output will be in `./dist`. Then place `lang/`, `VLC/`, and `libvlc.dll` next to the `.exe`.\
 The final folder structure should look like this.
 
 ```
 Folder/
  ├─ _internal/
  │   └─ ...
- ├─ lang/
+ ├─ lang/                           <--
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
  ├─ BB Video Wallpaper.exe
- └─ libvlc.dll
+ └─ libvlc.dll                      <--
 ```
 
 > In `build.bat`, an extra command was added to remove the Qt translation files.
@@ -271,10 +271,10 @@ Launch on system startup |  | false when no existing task is present; the actual
 
 # VLC
 
-`bb-video-wallpaper-setup.exe` includes a reduced version of **VLC 3.0.24**, containing only the components required by BB Video Wallpaper for video playback.  
-VLC is open-source software. For copyright and license information, please refer to the VLC license documents located in `Installation Directory/VLC/`.  
+`bb-video-wallpaper-setup.exe` includes a reduced version of **VLC 3.0.24**, containing only the components required by **BB Video Wallpaper** for video playback.\
+VLC is open-source software. For copyright and license information, please refer to the VLC license documents located in `Installation Directory/VLC/`.
 
 # License
 
-BB Video Wallpaper is licensed under the MIT License.  
-The included VLC 3.0.24 components are provided under the applicable VLC license terms.  
+**BB Video Wallpaper** is licensed under the MIT License.\
+The included VLC 3.0.24 components are provided under the applicable VLC license terms.

@@ -4,8 +4,8 @@
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | 日本語 | [한국어](README.ko.md) | [English](README.en.md)**
 
-壁紙として動画を再生できる、軽量な壁紙管理ソフトウェアです。  
-壁紙を1つのフォルダに保存し、いつでも簡単に切り替えることができます。  
+壁紙として動画を再生できる、軽量な壁紙管理ソフトウェアです。\
+壁紙を1つのフォルダに保存し、いつでも簡単に切り替えることができます。
 
 - 軽量（約200 MiB）
 - 最近使った壁紙を記録
@@ -28,9 +28,9 @@
 2. 動画または画像を選択
 3. 以降は「壁紙を選択」から壁紙を切り替えられます
 
-「壁紙フォルダーを開く」から動画や画像を手動で入れ、「壁紙を選択」から選ぶこともできます。  
+「壁紙フォルダーを開く」から動画や画像を手動で入れ、「壁紙を選択」から選ぶこともできます。
 
-> 「履歴をクリア」は現在の壁紙を残して最近の使用履歴を消去します。ファイルは削除されません。  
+> 「履歴をクリア」は現在の壁紙を残して最近の使用履歴を消去します。ファイルは削除されません。
 
 ## Q & A
 
@@ -74,14 +74,12 @@
 
 ## 詳細な使い方
 
-**BB 動画壁紙**のデフォルト値の多くは変更できます。\
-「詳細設定」>「設定ファイルを開く」を選ぶか、`%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json` を直接開きます。\
+**BB 動画壁紙**のデフォルト値の多くは変更できます。「詳細設定」>「設定ファイルを開く」を選ぶか、`%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json` を直接開きます。\
 下記の[デフォルト値](#デフォルト値)を参照してください。
 
 ## ログ
 
-問題が発生した場合は、`%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log` を確認してください。  
-ログには操作情報、警告、エラーが記録され、捕捉された例外には完全なスタックトレースが含まれます。  
+問題が発生した場合は、`%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log` を確認してください。ログには操作情報、警告、エラーが記録され、捕捉された例外には完全なスタックトレースが含まれます。
 
 # 自分でビルドする場合
 
@@ -132,6 +130,9 @@ bb-video-wallpaper/
 `create-vlc-lite.ps1` を右クリックし、「PowerShell で実行」を選択して `VLC-lite\` を作成します。\
 次に、`build.bat` をダブルクリックし、Inno Setup でパッケージ化するアプリをビルドします。
 
+> `run.bat` と `build.bat` は `python` コマンドを使用します。\
+> 問題が発生した場合は、スクリプト内の `python -m venv .venv` を `py -m venv .venv` に変更すると解決することがあります。
+
 > `create-vlc-lite.ps1` を実行すると、既存の `VLC-lite\` フォルダーは削除されます。
 
 ## 実行（手動）
@@ -143,9 +144,9 @@ cd bb-video-wallpaper
 仮想環境を作成する
 
 ```
-py -m venv .venv
+python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 アプリを直接実行する
@@ -153,7 +154,7 @@ pip install -r requirements.txt
 > 管理者権限が必要です。
 
 ```
-py bb-video-wallpaper.py
+python bb-video-wallpaper.py
 ```
 
 アプリをビルドする
@@ -162,23 +163,22 @@ py bb-video-wallpaper.py
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
-ビルド後のファイルは `./dist` に生成されます。  
-その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。  
-以下のような構成になります。  
+ビルド後のファイルは `./dist` に生成されます。その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。\
+以下のような構成になります。
 
 ```
 Folder/
  ├─ _internal/
  │   └─ ...
- ├─ lang/
+ ├─ lang/                           <--
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
  ├─ BB Video Wallpaper.exe
- └─ libvlc.dll
+ └─ libvlc.dll                      <--
 ```
 
 > `build.bat` に、Qt の翻訳ファイルを削除するコマンドが追加されました。
@@ -271,10 +271,10 @@ Windows 起動時の自動起動 |  | 既存タスクがなければ false; 実�
 
 # VLC
 
-`bb-video-wallpaper-setup.exe` には、**BB 動画壁紙**での動画再生に必要なコンポーネントのみを残した、削減版の **VLC 3.0.24** が含まれています。  
-VLC はオープンソースソフトウェアです。関連する著作権およびライセンス情報については、`インストール先/VLC/` にある VLC のライセンス文書をご確認ください。  
+`bb-video-wallpaper-setup.exe` には、**BB 動画壁紙**での動画再生に必要なコンポーネントのみを残した、削減版の **VLC 3.0.24** が含まれています。\
+VLC はオープンソースソフトウェアです。関連する著作権およびライセンス情報については、`インストール先/VLC/` にある VLC のライセンス文書をご確認ください。
 
 # ライセンス
 
-BB 動画壁紙は MIT License を採用しています。  
-ソフトウェアに含まれる VLC 3.0.24 の関連コンポーネントは、VLC に適用されるライセンス条件に従って提供されます。  
+**BB 動画壁紙**は MIT License を採用しています。\
+ソフトウェアに含まれる VLC 3.0.24 の関連コンポーネントは、VLC に適用されるライセンス条件に従って提供されます。

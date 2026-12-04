@@ -4,8 +4,8 @@
 
 **[繁體中文](../README.md) | 简体中文 | [日本語](README.ja.md) | [한국어](README.ko.md) | [English](README.en.md)**
 
-可以将视频作为壁纸播放，同时也是一款非常轻量的壁纸管理软件。  
-将壁纸保存在一个文件夹中，以便随时切换。  
+可以将视频作为壁纸播放，同时也是一款非常轻量的壁纸管理软件。\
+将壁纸保存在一个文件夹中，以便随时切换。
 
 - 轻量（约 200 MiB）
 - 记录最近使用的壁纸
@@ -28,9 +28,9 @@
 2. 选择视频或图片
 3. 之后可通过「选择壁纸」切换壁纸
 
-也可以通过「打开壁纸文件夹」手动放入视频或图片，再从「选择壁纸」中选择。  
+也可以通过「打开壁纸文件夹」手动放入视频或图片，再从「选择壁纸」中选择。
 
-> 「清除记录」会清除最近使用记录并保留当前壁纸，不会删除文件。  
+> 「清除记录」会清除最近使用记录并保留当前壁纸，不会删除文件。
 
 ## Q & A
 
@@ -74,14 +74,12 @@
 
 ## 高级用法
 
-**BB 视频壁纸**的许多默认值都可以调整。\
-可以选择「高级」>「打开配置文件」，或直接打开 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`。\
+**BB 视频壁纸**的许多默认值都可以调整。可以选择「高级」>「打开配置文件」，或直接打开 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`。\
 参见下方的[默认值](#默认值)。
 
 ## 日志
 
-遇到问题时，可查看 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`。  
-日志记录操作信息、警告和错误，已捕获的异常包含完整错误堆栈。  
+遇到问题时，可查看 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`。日志记录操作信息、警告和错误，已捕获的异常包含完整错误堆栈。
 
 # 想自己编译？
 
@@ -132,6 +130,9 @@ bb-video-wallpaper/
 右键点击 `create-vlc-lite.ps1`，选择「使用 PowerShell 运行」，生成 `VLC-lite\`。\
 然后双击 `build.bat` 编译，供后续使用 Inno Setup 打包。
 
+> `run.bat` 和 `build.bat` 使用 `python` 命令。\
+> 如果遇到问题，可能需要将脚本中的 `python -m venv .venv` 改为 `py -m venv .venv`。
+
 > 运行 `create-vlc-lite.ps1` 会删除已有的 `VLC-lite\`。
 
 ## 运行（手动）
@@ -143,9 +144,9 @@ cd bb-video-wallpaper
 创建虚拟环境
 
 ```
-py -m venv .venv
+python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 直接运行
@@ -153,7 +154,7 @@ pip install -r requirements.txt
 > 需要管理员权限。
 
 ```
-py bb-video-wallpaper.py
+python bb-video-wallpaper.py
 ```
 
 编译
@@ -162,23 +163,22 @@ py bb-video-wallpaper.py
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
-打包后会生成在 `./dist`。  
-然后将 `lang/`、`VLC/`、`libvlc.dll` 放在 `.exe` 旁边。  
+打包后会生成在 `./dist`。然后将 `lang/`、`VLC/`、`libvlc.dll` 放在 `.exe` 旁边。\
 打包后的目录结构如下。
 
 ```
 Folder/
  ├─ _internal/
  │   └─ ...
- ├─ lang/
+ ├─ lang/                           <--
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
  ├─ BB Video Wallpaper.exe
- └─ libvlc.dll
+ └─ libvlc.dll                      <--
 ```
 
 > 在 `build.bat` 中，额外多了清除 Qt 翻译文件的指令
@@ -271,10 +271,10 @@ VLC 壁纸播放参数 |  | 关闭音频, 不显示视频标题, 循环播放参
 
 # VLC
 
-`bb-video-wallpaper-setup.exe` 内含经过精简的 **VLC 3.0.24**，仅保留 **BB 视频壁纸**播放视频所需的组件。  
-VLC 是开源软件，相关版权和许可证信息请参阅 `安装目录/VLC/` 中的 VLC 许可证文件。  
+`bb-video-wallpaper-setup.exe` 内含经过精简的 **VLC 3.0.24**，仅保留 **BB 视频壁纸**播放视频所需的组件。\
+VLC 是开源软件，相关版权和许可证信息请参阅 `安装目录/VLC/` 中的 VLC 许可证文件。
 
 # 许可证
 
-BB 视频壁纸采用 MIT License。  
-软件内含的 VLC 3.0.24 相关组件根据 VLC 所适用的许可证条款提供。  
+**BB 视频壁纸**采用 MIT License。\
+软件内含的 VLC 3.0.24 相关组件根据 VLC 所适用的许可证条款提供。
