@@ -1641,18 +1641,13 @@ class Tray:
 
     def pause(self, screen_id: str | None = None) -> None:
         """
-        暫停指定螢幕或全部螢幕, 多螢幕全部暫停時先播放已停止的影片再暫停
+        對指定螢幕或全部螢幕套用手動暫停
         """
 
         if screen_id is not None:
             self.follow_controller.detach(screen_id)
 
         for wallpaper in self.get_wallpapers(screen_id):
-            if (
-                screen_id is None and len(self.wallpapers) > 1 and wallpaper.play_state == "stop" and
-                wallpaper.current_media and wallpaper.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS
-            ):
-                wallpaper.manual_play()
             wallpaper.manual_pause()
 
         self.follow_controller.synchronize(screen_id)
