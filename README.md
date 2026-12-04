@@ -4,8 +4,8 @@
 
 **繁體中文 | [简体中文](docs/README.cn.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [English](docs/README.en.md)**
 
-能在桌布播放影片, 同時也是一個極輕量的桌布管理軟體  
-將桌布保存在一個資料夾中, 以便隨時切換  
+能在桌布播放影片, 同時也是一個極輕量的桌布管理軟體\
+將桌布保存在一個資料夾中, 以便隨時切換
 
 - 輕量 (~200 MiB)
 - 記錄最近使用的桌布
@@ -28,9 +28,9 @@
 2. 選取影片或圖片
 3. 之後可從 "選擇桌布" 切換桌布
 
-也可以透過 "開啟桌布資料夾" 手動放入影片或圖片, 再從 "選擇桌布" 選取  
+也可以透過 "開啟桌布資料夾" 手動放入影片或圖片, 再從 "選擇桌布" 選取
 
-> "清除紀錄" 會清除最近使用紀錄並保留目前桌布, 不會刪除檔案  
+> "清除紀錄" 會清除最近使用紀錄並保留目前桌布, 不會刪除檔案
 
 ## Q & A
 
@@ -74,14 +74,12 @@
 
 ## 進階使用
 
-**BB 影片桌布** 裡有許多預設值是可以調整的  
-可以從 "進階" > "開啟設定檔" 或是前往 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`  
-見下方 [預設值](#預設值)  
+**BB 影片桌布** 裡有許多預設值是可以調整的, 可以從 "進階" > "開啟設定檔" 或是前往 `%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json`\
+見下方 [預設值](#預設值)
 
 ## 日誌
 
-遇到問題時, 可查看 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`,  
-日誌記錄操作資訊, 警告與錯誤, 已捕捉的例外包含完整錯誤堆疊  
+遇到問題時, 可查看 `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log`, 日誌記錄操作資訊, 警告與錯誤, 已捕捉的例外包含完整錯誤堆疊
 
 # 想自己編譯?
 
@@ -129,8 +127,11 @@ bb-video-wallpaper/
 
 雙擊 `run.bat` 直接執行
 
-右鍵 `create-vlc-lite.ps1` , 點選 `用 PowerShell 執行` , 製作出 `VLC-lite\`,  
+右鍵 `create-vlc-lite.ps1` , 點選 `用 PowerShell 執行` , 製作出 `VLC-lite\`,\
 然後雙擊 `build.bat` 編譯, 供後續 Inno Setup 打包使用
+
+> `run.bat` 和 `build.bat` 裡使用 `python` 指令.\
+> 遇到問題時, 可能需要將裡面 `python -m venv .venv` 改成 `py -m venv .venv`
 
 > 注意, 執行 `create-vlc-lite.ps1` 會刪除既有 `VLC-lite\`
 
@@ -143,9 +144,9 @@ cd bb-video-wallpaper
 建立虛擬環境
 
 ```
-py -m venv .venv
+python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 直接執行
@@ -153,7 +154,7 @@ pip install -r requirements.txt
 > 需要管理員權限
 
 ```
-py bb-video-wallpaper.py
+python bb-video-wallpaper.py
 ```
 
 編譯
@@ -162,23 +163,22 @@ py bb-video-wallpaper.py
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
 ```
 
-打包後會在 `./dist`,  
-然後將 `lang/`, `VLC/`, `libvlc.dll` 放在 .exe 旁邊  
-像是這樣:  
+打包後會在 `./dist`, 然後將 `lang/`, `VLC/`, `libvlc.dll` 放在 .exe 旁邊\
+像是這樣:
 
 ```
 Folder/
  ├─ _internal/
  │   └─ ...
- ├─ lang/
+ ├─ lang/                           <--
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
  ├─ BB Video Wallpaper.exe
- └─ libvlc.dll
+ └─ libvlc.dll                      <--
 ```
 
 > 在 `build.bat` 中，額外多了清除 Qt 翻譯檔的指令
@@ -271,10 +271,10 @@ VLC 桌布播放參數         |                            | 關閉音訊, 不�
 
 # VLC
 
-`bb-video-wallpaper-setup.exe` 內含經刪減的 **VLC 3.0.24**, 僅保留 BB 影片桌布 播放影片所需的元件  
-VLC 為開源軟體, 相關著作權與授權資訊請參閱 `安裝目錄/VLC/` 中的 VLC 授權文件  
+`bb-video-wallpaper-setup.exe` 內含經刪減的 **VLC 3.0.24**, 僅保留 **BB 影片桌布** 播放影片所需的元件\
+VLC 為開源軟體, 相關著作權與授權資訊請參閱 `安裝目錄/VLC/` 中的 VLC 授權文件
 
 # 授權
 
-BB 影片桌布 採用 MIT License  
-軟體內含的 VLC 3.0.24 相關元件依 VLC 所適用的授權條款提供  
+**BB 影片桌布** 採用 MIT License\
+軟體內含的 VLC 3.0.24 相關元件依 VLC 所適用的授權條款提供
