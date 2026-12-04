@@ -111,7 +111,8 @@ def add_previews(
     )
 
     add_preview(
-        "options", "font_size", "preview_size", None, "auto_pause", None, "language", None, ("startup", False),
+        "options", "font_size", "preview_size", None, "auto_pause", None, "language", None,
+        ("startup", False), ("restore_playback_state", True),
     )
 
     add_preview(
