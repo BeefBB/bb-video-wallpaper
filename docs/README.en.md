@@ -198,29 +198,29 @@ Build the app first, then open `installer/BB Video Wallpaper.iss` in Inno Setup 
 Name | Item | Default
 --- | --- | ---
 Language | "language" | If the field is missing: installer language > system language > Traditional Chinese; if present but invalid: Traditional Chinese
+Font size | "fontSize" | 11 pt, 6-48
+Wallpaper for each monitor | "screenWallpapers" | {}
+Media scaling modes | "scalingMode" | {}, uses fill when no setting exists
+Media background colors | "backgroundColor" | {}, automatically calculated and saved in Fit mode
+Monitor follow relationships | "screenFollows" | {}
+Delay before restoring monitor follow relationships on startup | "followRestoreDelayMs" | 3000 ms, 0-60000, only when saved follow relationships exist
+Periodic synchronization interval for following monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
+Playback synchronization tolerance for following monitors | "followSyncToleranceMs" | 500 ms, 0-10000
+Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va, dxva2, none
+Restore playback state after restart | "restorePlaybackState" | true
+Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
 Automatically pause when a window is maximized | "autoPauseIfFullscreen" | true
 Delay before detecting maximized windows on startup | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 Automatically pause when the screen is off | "autoPauseIfScreenOff" | true
 Automatically pause when on battery | "autoPauseIfOnBattery" | false
 Automatic pause check interval | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
-Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va, dxva2, none
-Font size | "fontSize" | 11 pt, 6-48
-Number of recent entries to display | "recentDisplayCount" | 6 entries, 0-20
 Preview size | "previewSize" | 3 (Normal), 0 disables previews, 1-5 maps to 100-500 px
 Delay before showing the first preview | "previewDelayMs" | 1000 ms, 0-10000
 Delay before leaving preview mode after moving away | "previewResetDelayMs" | 2000 ms, 0-10000
 Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-10000
-Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer
+Number of recent entries to display | "recentDisplayCount" | 6 entries, 0-20
 Recently used media | "recentVideo" | [], 0-20 entries
-Wallpaper for each monitor | "screenWallpapers" | {}
-Restore playback state after restart | "restorePlaybackState" | true
-Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
-Monitor follow relationships | "screenFollows" | {}
-Periodic synchronization interval for following monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
-Playback synchronization tolerance for following monitors | "followSyncToleranceMs" | 500 ms, 0-10000
-Delay before restoring monitor follow relationships on startup | "followRestoreDelayMs" | 3000 ms, 0-60000, only when saved follow relationships exist
-Media scaling modes | "scalingMode" | {}, uses fill when no setting exists
-Media background colors | "backgroundColor" | {}, automatically calculated and saved in Fit mode
+Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer
 
 Language codes must exactly match `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`, or `en-US`; for example, the system language `en-GB` is not automatically mapped to `en-US`.
 

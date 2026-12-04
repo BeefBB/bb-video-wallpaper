@@ -198,29 +198,29 @@ Folder/
 名称 | 项目 | 默认值
 --- | --- | ---
 语言 | "language" | 缺少字段时: 安装语言 > 系统语言 > 繁体中文; 字段已存在但无效时: 繁体中文
+字体大小 | "fontSize" | 11 pt, 6-48
+各屏幕壁纸 | "screenWallpapers" | {}
+素材缩放模式 | "scalingMode" | {}, 无记录时使用 fill
+素材留白颜色 | "backgroundColor" | {}, 完整显示时自动取色并保存
+屏幕跟随关系 | "screenFollows" | {}
+启动时恢复跟随关系前的等待 | "followRestoreDelayMs" | 3000 ms, 0-60000, 仅在有已保存的跟随关系时等待
+跟随屏幕定期同步间隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
+跟随屏幕同步误差容许值 | "followSyncToleranceMs" | 500 ms, 0-10000
+硬件解码 | "hardwareDecoding" | any (自动), 可选 any, d3d11va, dxva2, none
+在重新启动后恢复播放状态 | "restorePlaybackState" | true
+各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
 窗口最大化时自动暂停 | "autoPauseIfFullscreen" | true
 启动时延后最大化检测 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 屏幕关闭时自动暂停 | "autoPauseIfScreenOff" | true
 未接通电源时自动暂停 | "autoPauseIfOnBattery" | false
 自动暂停检查间隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
-硬件解码 | "hardwareDecoding" | any (自动), 可选 any, d3d11va, dxva2, none
-字体大小 | "fontSize" | 11 pt, 6-48
-最近记录显示条数 | "recentDisplayCount" | 6 条, 0-20
 预览大小 | "previewSize" | 3 (普通), 0 禁用预览, 1-5 对应 100-500 px
 首次显示预览的等待时间 | "previewDelayMs" | 1000 ms, 0-10000
 离开选项后退出预览模式的延迟 | "previewResetDelayMs" | 2000 ms, 0-10000
 预览动画时间 | "previewAnimationDurationMs" | 140 ms, 0-10000
-多选导入总大小上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正整数
+最近记录显示条数 | "recentDisplayCount" | 6 条, 0-20
 最近使用记录 | "recentVideo" | [], 0-20 条
-各屏幕壁纸 | "screenWallpapers" | {}
-在重新启动后恢复播放状态 | "restorePlaybackState" | true
-各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
-屏幕跟随关系 | "screenFollows" | {}
-跟随屏幕定期同步间隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-跟随屏幕同步误差容许值 | "followSyncToleranceMs" | 500 ms, 0-10000
-启动时恢复跟随关系前的等待 | "followRestoreDelayMs" | 3000 ms, 0-60000, 仅在有已保存的跟随关系时等待
-素材缩放模式 | "scalingMode" | {}, 无记录时使用 fill
-素材留白颜色 | "backgroundColor" | {}, 完整显示时自动取色并保存
+多选导入总大小上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正整数
 
 语言代码必须完全匹配 `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`, `en-US`; 例如系统语言为 `en-GB` 时不会自动对应 `en-US`
 

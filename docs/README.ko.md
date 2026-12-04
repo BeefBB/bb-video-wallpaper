@@ -198,29 +198,29 @@ Folder/
 이름 | 항목 | 기본값
 --- | --- | ---
 언어 | "language" | 필드가 없으면: 설치 언어 > 시스템 언어 > 중국어 번체; 필드가 있지만 유효하지 않으면: 중국어 번체
+글꼴 크기 | "fontSize" | 11 pt, 6-48
+모니터별 배경화면 | "screenWallpapers" | {}
+미디어 크기 조정 모드 | "scalingMode" | {}, 기록이 없으면 fill 사용
+미디어 여백 색상 | "backgroundColor" | {}, 맞춤 모드에서 자동으로 계산하고 저장
+모니터 따라가기 관계 | "screenFollows" | {}
+시작 시 모니터 따라가기 관계 복원 전 대기 시간 | "followRestoreDelayMs" | 3000 ms, 0-60000, 저장된 따라가기 관계가 있을 때만 대기
+따라가는 모니터의 정기 동기화 간격 | "followSyncIntervalMs" | 60000 ms, 1000-600000
+따라가는 모니터의 동기화 오차 허용값 | "followSyncToleranceMs" | 500 ms, 0-10000
+하드웨어 디코딩 | "hardwareDecoding" | any (자동), 사용 가능한 값: any, d3d11va, dxva2, none
+다시 시작한 후 재생 상태 복원 | "restorePlaybackState" | true
+모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
 창 최대화 시 자동 일시 중지 | "autoPauseIfFullscreen" | true
 시작 시 최대화 감지 지연 시간 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 화면 꺼짐 시 자동 일시 중지 | "autoPauseIfScreenOff" | true
 배터리 사용 시 자동 일시 중지 | "autoPauseIfOnBattery" | false
 자동 일시 중지 확인 간격 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
-하드웨어 디코딩 | "hardwareDecoding" | any (자동), 사용 가능한 값: any, d3d11va, dxva2, none
-글꼴 크기 | "fontSize" | 11 pt, 6-48
-최근 기록 표시 개수 | "recentDisplayCount" | 6개, 0-20
 미리보기 크기 | "previewSize" | 3 (보통), 0은 미리보기 사용 안 함, 1-5는 100-500 px에 대응
 첫 미리보기 표시 전 대기 시간 | "previewDelayMs" | 1000 ms, 0-10000
 항목을 벗어난 뒤 미리보기 모드를 종료하기까지의 시간 | "previewResetDelayMs" | 2000 ms, 0-10000
 미리보기 애니메이션 시간 | "previewAnimationDurationMs" | 140 ms, 0-10000
-여러 파일 선택 시 총 크기 제한 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 양의 정수
+최근 기록 표시 개수 | "recentDisplayCount" | 6개, 0-20
 최근 사용 기록 | "recentVideo" | [], 0-20개
-모니터별 배경화면 | "screenWallpapers" | {}
-다시 시작한 후 재생 상태 복원 | "restorePlaybackState" | true
-모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
-모니터 따라가기 관계 | "screenFollows" | {}
-따라가는 모니터의 정기 동기화 간격 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-따라가는 모니터의 동기화 오차 허용값 | "followSyncToleranceMs" | 500 ms, 0-10000
-시작 시 모니터 따라가기 관계 복원 전 대기 시간 | "followRestoreDelayMs" | 3000 ms, 0-60000, 저장된 따라가기 관계가 있을 때만 대기
-미디어 크기 조정 모드 | "scalingMode" | {}, 기록이 없으면 fill 사용
-미디어 여백 색상 | "backgroundColor" | {}, 맞춤 모드에서 자동으로 계산하고 저장
+여러 파일 선택 시 총 크기 제한 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 양의 정수
 
 언어 코드는 `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`, `en-US` 중 하나와 정확히 일치해야 합니다. 예를 들어 시스템 언어가 `en-GB`여도 `en-US`로 자동 매핑되지 않습니다.
 

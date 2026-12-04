@@ -198,29 +198,29 @@ Folder/
 名前 | 項目 | デフォルト値
 --- | --- | ---
 言語 | "language" | フィールドがない場合: インストール時の言語 > システム言語 > 繁体字中国語; フィールドが存在しても無効な場合: 繁体字中国語
+フォントサイズ | "fontSize" | 11 pt, 6-48
+各モニターの壁紙 | "screenWallpapers" | {}
+素材の拡大縮小モード | "scalingMode" | {}, 記録がない場合は fill
+素材の余白の色 | "backgroundColor" | {}, 全体を表示するときに自動で計算して保存
+モニターの追従関係 | "screenFollows" | {}
+起動時に追従関係を復元するまでの待機時間 | "followRestoreDelayMs" | 3000 ms, 0-60000, 保存済みの追従関係がある場合のみ待機
+追従モニターの定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
+追従モニターの同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000
+ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
+再起動後に再生状態を復元 | "restorePlaybackState" | true
+各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true
 起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 画面オフ時に自動一時停止 | "autoPauseIfScreenOff" | true
 バッテリー駆動時に自動一時停止 | "autoPauseIfOnBattery" | false
 自動一時停止の確認間隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
-ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
-フォントサイズ | "fontSize" | 11 pt, 6-48
-最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 プレビューサイズ | "previewSize" | 3 (標準), 0 はプレビューを無効化, 1-5 は 100-500 px に対応
 初回プレビュー表示までの待機時間 | "previewDelayMs" | 1000 ms, 0-10000
 項目から離れた後にプレビューモードを終了するまでの時間 | "previewResetDelayMs" | 2000 ms, 0-10000
 プレビューアニメーションの時間 | "previewAnimationDurationMs" | 140 ms, 0-10000
-複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数
+最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 最近の使用履歴 | "recentVideo" | [], 0-20 件
-各モニターの壁紙 | "screenWallpapers" | {}
-再起動後に再生状態を復元 | "restorePlaybackState" | true
-各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
-モニターの追従関係 | "screenFollows" | {}
-追従モニターの定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-追従モニターの同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000
-起動時に追従関係を復元するまでの待機時間 | "followRestoreDelayMs" | 3000 ms, 0-60000, 保存済みの追従関係がある場合のみ待機
-素材の拡大縮小モード | "scalingMode" | {}, 記録がない場合は fill
-素材の余白の色 | "backgroundColor" | {}, 全体を表示するときに自動で計算して保存
+複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数
 
 言語コードは `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`, `en-US` のいずれかと完全に一致する必要があります。例えば、システム言語が `en-GB` の場合、`en-US` には自動的に対応付けられません。
 
