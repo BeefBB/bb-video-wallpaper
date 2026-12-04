@@ -28,13 +28,41 @@ CONFIG_DEFAULTS = {
     "autoPauseIfOnBattery": False,
 }
 
-CONFIG_KEYS = set(CONFIG_DEFAULTS) | {
-    "fontSize", "recentDisplayCount", "previewSize", "language", "recentVideo",
-    "screenWallpapers", "screenPlaybackStates", "screenFollows", "scalingMode", "backgroundColor", "hardwareDecoding",
-    "maxBatchImportKiB", "previewDelayMs", "previewResetDelayMs", "previewAnimationDurationMs",
-    "fullscreenDetectionDelayMs", "autoPauseCheckIntervalMs",
-    "followSyncIntervalMs", "followSyncToleranceMs", "followRestoreDelayMs",
-}
+CONFIG_KEY_ORDER = (
+    # 介面
+    "language",
+    "fontSize",
+    # 桌布顯示
+    "screenWallpapers",
+    "scalingMode",
+    "backgroundColor",
+    # 螢幕跟隨
+    "screenFollows",
+    "followRestoreDelayMs",
+    "followSyncIntervalMs",
+    "followSyncToleranceMs",
+    # 播放
+    "hardwareDecoding",
+    "restorePlaybackState",
+    "screenPlaybackStates",
+    # 自動暫停
+    "autoPauseIfFullscreen",
+    "fullscreenDetectionDelayMs",
+    "autoPauseIfScreenOff",
+    "autoPauseIfOnBattery",
+    "autoPauseCheckIntervalMs",
+    # 預覽
+    "previewSize",
+    "previewDelayMs",
+    "previewResetDelayMs",
+    "previewAnimationDurationMs",
+    # 最近使用紀錄
+    "recentDisplayCount",
+    "recentVideo",
+    # 匯入
+    "maxBatchImportKiB",
+)
+CONFIG_KEYS = set(CONFIG_KEY_ORDER)
 
 SUPPORTED_LANGUAGES = {
     "繁體中文": "zh-TW",
@@ -581,9 +609,15 @@ class ConfigStore:
         temp_path = self.config_path.with_suffix(".tmp")
 
         try:
+
+            ordered_config = {key: config[key] for key in CONFIG_KEY_ORDER if key in config}
+            for key, value in config.items():
+                if key not in ordered_config:
+                    ordered_config[key] = value
+
             with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(
-                    config,
+                    ordered_config,
                     f,
                     indent=2,
                     ensure_ascii=False
