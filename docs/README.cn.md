@@ -7,7 +7,7 @@
 可以将视频作为壁纸播放，同时也是一款非常轻量的壁纸管理软件。\
 将壁纸保存在一个文件夹中，以便随时切换。
 
-- 轻量（约 200 MiB）
+- 轻量（<200 MiB）
 - 记录最近使用的壁纸
 - 可选择各种自动暂停时机（窗口最大化、屏幕关闭、未接通电源）
 - 可选择开机自动启动
@@ -113,6 +113,7 @@ bb-video-wallpaper/
  ├─ bb_image_display.py
  ├─ bb_video_display.py
  ├─ config.py
+ ├─ display_painting.py
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py

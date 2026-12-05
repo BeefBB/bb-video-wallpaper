@@ -4,10 +4,10 @@
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | English**
 
-Play videos as your desktop wallpaper while keeping it lightweight and simple to manage.\
+A lightweight wallpaper manager that lets you play videos as your desktop wallpaper.\
 Store your wallpapers in a single folder, making it easy to switch between them at any time.
 
-- Lightweight (~200 MiB)
+- Lightweight (<200 MiB)
 - Keep a history of recently used wallpapers
 - Various automatic pause options (when a window is maximized, the screen is turned off, or the PC is running on battery)
 - Optional launch on system startup
@@ -113,6 +113,7 @@ bb-video-wallpaper/
  ├─ bb_image_display.py
  ├─ bb_video_display.py
  ├─ config.py
+ ├─ display_painting.py
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py
