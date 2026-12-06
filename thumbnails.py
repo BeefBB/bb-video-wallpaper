@@ -7,6 +7,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 import ctypes
+from dataclasses import dataclass, replace
 import errno
 import hashlib
 import logging
@@ -33,8 +34,6 @@ SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp",}
 SUPPORTED_MEDIA_EXTENSIONS = (SUPPORTED_VIDEO_EXTENSIONS | SUPPORTED_IMAGE_EXTENSIONS)
 ImageKind = Literal["thumbnail_orig", "thumbnail_blur", "background_blur", "thumbnail_ray", "background_ray"]
 RayMode = Literal["ray1", "ray2"]
-ThumbnailRequest = tuple[Path, ImageKind, int | None, tuple[int, int] | None, RayMode]
-DEFAULT_RAY_MODE: RayMode = "ray2"
 CACHE_NAME = re.compile(
     r"(?P<source>[0-9a-f]{16})-(?P<digest>[0-9a-f]{8})-"
     r"(?:[1-5](?:-blur-[1-9][0-9]*-[1-9][0-9]*)?|blur|"
@@ -48,6 +47,39 @@ def get_ray_mode(path: Path, background: str | None) -> RayMode | None:
         return background
 
     return None
+
+
+@dataclass(frozen=True)
+class ThumbnailRequest:
+    path: Path
+    kind: ImageKind
+    preview_size: int | None = None
+    screen_size: tuple[int, int] | None = None
+    ray_mode: RayMode | None = None
+
+    def __post_init__(self) -> None:
+        """
+        依成品種類檢查預覽等級, 螢幕像素尺寸與光暈模式是否適用
+        """
+
+        if self.kind in ("thumbnail_orig", "thumbnail_blur", "thumbnail_ray"):
+            if type(self.preview_size) is not int or not 1 <= self.preview_size <= 5:
+                raise ValueError("縮圖需要 1 到 5 的預覽等級")
+        elif self.kind not in ("background_blur", "background_ray") or self.preview_size is not None:
+            raise ValueError("成品種類或預覽等級無效")
+
+        if self.kind in ("thumbnail_blur", "thumbnail_ray", "background_ray"):
+            size = self.screen_size
+            if not isinstance(size, tuple) or len(size) != 2 or any(type(n) is not int or n <= 0 for n in size):
+                raise ValueError("合成圖片需要有效的螢幕像素尺寸")
+        elif self.screen_size is not None:
+            raise ValueError("此成品不使用螢幕尺寸")
+
+        if self.kind in ("thumbnail_ray", "background_ray"):
+            if get_ray_mode(self.path, self.ray_mode) is None:
+                raise ValueError("光暈需要圖片來源與有效的光暈模式")
+        elif self.ray_mode is not None:
+            raise ValueError("此成品不使用光暈模式")
 
 
 def cleanup_orphaned_thumbnails(media_dir: Path, thumbnail_dir: Path) -> None:
@@ -243,6 +275,9 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
         uint_pointer
     )
     def setup(opaque, chroma, width, height, pitches, lines) -> int:
+        """
+        依影像軌或 VLC 提供的尺寸設定 RV32 格式, 檢查記憶體上限並配置對齊的緩衝區
+        """
 
         try:
 
@@ -293,6 +328,9 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
 
     @vlc.CallbackDecorators.VideoUnlockCb
     def unlock(opaque, picture, planes) -> None:
+        """
+        將第一個解碼畫面複製為獨立的 QImage, 並通知等候取圖的執行緒
+        """
 
         if not ready.is_set():
 
@@ -443,6 +481,9 @@ def _gdiplus_blur(radius: float) -> Iterator[Callable[[QImage], QImage]]:
             raise RuntimeError(f"GDI+ 高斯模糊失敗 (status={status})")
 
     def apply_blur(image: QImage) -> QImage:
+        """
+        讓 GDI+ 在轉成預乘格式的 QImage 像素上套用模糊, 回傳處理後的圖片
+        """
 
         result = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         if result.isNull():
@@ -630,71 +671,42 @@ def _render_blurred_preview(image: QImage, background: QImage, size: QSize) -> Q
 
 
 def ensure_thumbnail(
-    path: Path,
+    request: ThumbnailRequest,
     cancelled: Callable[[], bool],
     *,
-    kind: ImageKind,
     media_dir: Path,
     thumbnail_dir: Path,
-    background_dir: Path,
-    preview_size: int | None = None,
-    screen_size: tuple[int, int] | None = None,
-    ray_mode: RayMode = DEFAULT_RAY_MODE
-) -> Path:
+    background_dir: Path
+) -> QImage:
     """
-    驗證指定成品的快取, 缺少時產生並回傳路徑
+    讀取並驗證快取圖片, 缺少或無效時產生圖片並寫入快取
     """
 
-    canvas_size = None
+    kind = request.kind
+    preview_size = request.preview_size
+    canvas_size = QSize(*request.screen_size) if request.screen_size is not None else None
     preview_canvas_size = None
-    valid_preview_size = type(preview_size) is int and 1 <= preview_size <= 5
-    is_ray = kind in ("background_ray", "thumbnail_ray")
+    cache_dir = background_dir if preview_size is None else thumbnail_dir
+    variant = "blur"
+    if canvas_size is not None:
+        variant = f"{request.ray_mode or 'blur'}-{canvas_size.width()}-{canvas_size.height()}"
 
-    if is_ray or kind == "thumbnail_blur":
-
-        if screen_size is None or len(screen_size) != 2 or any(type(n) is not int or n <= 0 for n in screen_size):
-            raise ValueError("合成圖片需要有效的螢幕尺寸")
-
-        width, height = screen_size
-        canvas_size = QSize(width, height)
-        if is_ray:
-            if ray_mode not in ("ray1", "ray2"):
-                raise ValueError("光暈模式需為 ray1 或 ray2")
-            variant = f"{ray_mode}-{width}-{height}"
-        else:
-            variant = f"blur-{width}-{height}"
-
-        if kind != "background_ray":
-            if not valid_preview_size or preview_size is None:
-                raise ValueError("合成縮圖需要有效的預覽尺寸")
+    if preview_size is not None:
+        if canvas_size is not None:
             limit = preview_size * 100
             preview_canvas_size = canvas_size.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio)
             preview_canvas_size = preview_canvas_size.expandedTo(QSize(1, 1))
-            cache_dir, variant = thumbnail_dir, f"{preview_size}-{variant}"
-
+            variant = f"{preview_size}-{variant}"
         else:
-            if preview_size is not None:
-                raise ValueError("桌布光暈背景使用螢幕尺寸")
-            cache_dir = background_dir
+            variant = str(preview_size)
 
-    elif kind == "background_blur":
-        if preview_size is not None:
-            raise ValueError("桌布模糊背景使用原尺寸")
-        cache_dir, variant = background_dir, "blur"
-
-    elif kind == "thumbnail_orig" and valid_preview_size:
-        cache_dir, variant = thumbnail_dir, str(preview_size)
-
-    else:
-        raise ValueError("縮圖種類或尺寸無效")
-
-    path = path.resolve(strict=True)
+    path = request.path.resolve(strict=True)
     relative_path = path.relative_to(media_dir.resolve())
     extension = path.suffix.lower()
 
     if (
         not path.is_file() or
-        extension not in (SUPPORTED_IMAGE_EXTENSIONS if is_ray else SUPPORTED_MEDIA_EXTENSIONS)
+        extension not in (SUPPORTED_IMAGE_EXTENSIONS if request.ray_mode is not None else SUPPORTED_MEDIA_EXTENSIONS)
     ):
         raise ValueError("不支援的縮圖來源")
 
@@ -713,7 +725,7 @@ def ensure_thumbnail(
         cached = QImage(str(destination))
         expected_size = preview_canvas_size or canvas_size
         if not cached.isNull() and (expected_size is None or cached.size() == expected_size):
-            return destination
+            return cached
 
     # 只清理取圖前已存在的快取, 避免刪除其他工作剛產生的新版本
     old_paths = list(directory.glob(f"{source_id}-*"))
@@ -724,11 +736,10 @@ def ensure_thumbnail(
 
     if kind == "thumbnail_ray":
 
-        background_path = ensure_thumbnail(
-            path, cancelled, kind="background_ray", media_dir=media_dir, thumbnail_dir=thumbnail_dir,
-            background_dir=background_dir, screen_size=screen_size, ray_mode=ray_mode
+        image = ensure_thumbnail(
+            replace(request, kind="background_ray", preview_size=None), cancelled,
+            media_dir=media_dir, thumbnail_dir=thumbnail_dir, background_dir=background_dir
         )
-        image = QImage(str(background_path))
 
     elif extension in SUPPORTED_IMAGE_EXTENSIONS:
 
@@ -744,8 +755,8 @@ def ensure_thumbnail(
     if cancelled():
         raise InterruptedError("縮圖工作已取消")
 
-    if kind == "background_ray" and canvas_size is not None:
-        image = _render_ray(image, canvas_size, ray_mode, cancelled)
+    if kind == "background_ray" and canvas_size is not None and request.ray_mode is not None:
+        image = _render_ray(image, canvas_size, request.ray_mode, cancelled)
     elif blur_path is not None and canvas_size is not None:
         background = QImage(str(blur_path))
         if background.isNull() or background.size() != image.size():
@@ -764,6 +775,12 @@ def ensure_thumbnail(
             preview_canvas_size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
         )
 
+    # CMYK 寫入 PNG 時會轉成 RGB, 首次取色也使用相同格式
+    if image.format() == QImage.Format.Format_CMYK8888:
+        image = image.convertToFormat(QImage.Format.Format_RGB32)
+
+    # 快取檔名不含 @2x 等倍率標記, 首次顯示也使用快取的像素尺寸
+    image.setDevicePixelRatio(1.0)
     _save_cache_png(image, destination, path, original_stat, cancelled)
 
     # 保留相同素材版本的其他尺寸與背景
@@ -778,12 +795,15 @@ def ensure_thumbnail(
     except OSError:
         logger.warning("清除舊快取圖片失敗 - %s", path, exc_info=True)
 
-    return destination
+    return image
 
 
 def _save_cache_png(
     image: QImage, destination: Path, source: Path, original_stat: os.stat_result, cancelled: Callable[[], bool]
 ) -> None:
+    """
+    先將 PNG 寫入暫存檔, 來源大小與修改時間未變且工作未取消時才取代快取檔
+    """
 
     if cancelled():
         raise InterruptedError("縮圖工作已取消")
@@ -878,12 +898,7 @@ class ThumbnailThread(QThread):
     依序處理縮圖要求, 預覽項目可插隊, 同一路徑, 種類與尺寸不重複加入
     """
 
-    # 自動取色只接收路徑與圖片
-    thumbnail_ready = Signal(str, QImage, int)
-    blurred_thumbnail_ready = Signal(str, int, QSize, QImage)
-    background_ready = Signal(str, QImage)
-    ray_thumbnail_ready = Signal(str, int, QSize, str, QImage)
-    ray_background_ready = Signal(str, QSize, str, QImage)
+    image_ready = Signal(object, QImage)
 
 
     def __init__(self, media_dir: Path, thumbnail_dir: Path, parent=None) -> None:
@@ -901,28 +916,17 @@ class ThumbnailThread(QThread):
         self.stopping = False
 
 
-    def request(
-        self, path: Path, kind: ImageKind, *other_kinds: ImageKind, preview_size: int | None = None,
-        screen_size: tuple[int, int] | None = None, ray_mode: RayMode = DEFAULT_RAY_MODE,
-        priority: bool = False
-    ) -> None:
+    def request(self, *requests: ThumbnailRequest, priority: bool = False) -> None:
         """
-        按傳入順序排程, 每個種類各自產生和回傳
+        按傳入順序排程縮圖請求, 優先請求移到佇列前端, 相同請求不重複加入
         """
-
-        kinds = (kind, *other_kinds)
 
         with self.pending_lock:
 
             if self.stopping:
                 return
 
-            for image_kind in reversed(kinds) if priority else kinds:
-
-                is_ray = image_kind in ("background_ray", "thumbnail_ray")
-                size = screen_size if is_ray or image_kind == "thumbnail_blur" else None
-                mode = ray_mode if is_ray else DEFAULT_RAY_MODE
-                request = (path, image_kind, preview_size, size, mode)
+            for request in reversed(requests) if priority else requests:
                 if request in self.pending:
 
                     if not priority:
@@ -953,7 +957,7 @@ class ThumbnailThread(QThread):
 
     def run(self) -> None:
         """
-        逐一產生佇列中的成品, 依種類送出對應訊號
+        逐一產生成品, 將原請求與圖片一起送回
         """
 
         while not self.isInterruptionRequested():
@@ -967,24 +971,18 @@ class ThumbnailThread(QThread):
 
                 request = self.queue.popleft()
 
-            path, kind, preview_size, screen_size, ray_mode = request
-
             try:
 
-                image_path = ensure_thumbnail(
-                    path, self.isInterruptionRequested, kind=kind, media_dir=self.media_dir,
-                    thumbnail_dir=self.thumbnail_dir, background_dir=self.background_dir, preview_size=preview_size,
-                    screen_size=screen_size, ray_mode=ray_mode
+                image = ensure_thumbnail(
+                    request, self.isInterruptionRequested, media_dir=self.media_dir,
+                    thumbnail_dir=self.thumbnail_dir, background_dir=self.background_dir
                 )
-                image = QImage(str(image_path))
-                if image.isNull():
-                    raise RuntimeError("無法讀取快取圖片")
 
             except InterruptedError:
                 break
 
             except Exception:
-                logger.exception("產生快取圖片失敗 (%s) - %s", kind, path)
+                logger.exception("產生快取圖片失敗 (%s) - %s", request.kind, request.path)
                 continue
 
             finally:
@@ -992,25 +990,15 @@ class ThumbnailThread(QThread):
                     self.pending.discard(request)
 
             if not self.isInterruptionRequested():
-
-                if kind == "background_ray" and screen_size is not None:
-                    self.ray_background_ready.emit(str(path), QSize(*screen_size), ray_mode, image)
-                elif kind == "thumbnail_ray" and preview_size is not None and screen_size is not None:
-                    self.ray_thumbnail_ready.emit(
-                        str(path), preview_size, QSize(*screen_size), ray_mode, image
-                    )
-                elif kind == "background_blur":
-                    self.background_ready.emit(str(path), image)
-                elif kind == "thumbnail_blur" and preview_size is not None and screen_size is not None:
-                    self.blurred_thumbnail_ready.emit(str(path), preview_size, QSize(*screen_size), image)
-                elif kind == "thumbnail_orig" and preview_size is not None:
-                    self.thumbnail_ready.emit(str(path), image, preview_size)
-
+                self.image_ready.emit(request, image)
             # 進入等待前釋放工作執行緒持有的圖片
             del image
 
 
     def stop(self) -> None:
+        """
+        停止接受縮圖請求, 中斷並喚醒工作執行緒後等候結束
+        """
 
         with self.pending_lock:
 

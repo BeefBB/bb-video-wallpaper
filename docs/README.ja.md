@@ -4,10 +4,10 @@
 
 **[繁體中文](../README.md) | [简体中文](README.cn.md) | 日本語 | [한국어](README.ko.md) | [English](README.en.md)**
 
-壁紙として動画を再生できる、軽量な壁紙管理ソフトウェアです。  
-壁紙を1つのフォルダに保存し、いつでも簡単に切り替えることができます。  
+壁紙として動画を再生できる、軽量な壁紙管理ソフトウェアです。\
+壁紙を 1 つのフォルダーに保存し、いつでも簡単に切り替えることができます。
 
-- 軽量（約200 MiB）
+- 軽量（<200 MiB）
 - 最近使った壁紙を記録
 - 各種の自動一時停止条件を選択可能（ウィンドウの最大化、画面オフ、バッテリー駆動時）
 - Windows 起動時の自動起動に対応
@@ -24,13 +24,13 @@
 
 # 使い方
 
-1. システムトレイのアイコンを右クリックし、「動画を追加」を選択
+1. システムトレイのアイコンを右クリックし、「壁紙を追加」を選択
 2. 動画または画像を選択
-3. 以降は「動画を選択」から壁紙を切り替えられます
+3. 以降は「壁紙を選択」から壁紙を切り替えられます
 
-「動画フォルダーを開く」から動画や画像を手動で入れ、「動画を選択」から選ぶこともできます。  
+「壁紙フォルダーを開く」から動画や画像を手動で入れ、「壁紙を選択」から選ぶこともできます。
 
-> 「履歴をクリア」は現在の壁紙を残して最近の使用履歴を消去します。ファイルは削除されません。  
+> 「履歴をクリア」は現在の壁紙を残して最近の使用履歴を消去します。ファイルは削除されません。
 
 ## Q & A
 
@@ -41,12 +41,12 @@
 - 対応している形式は何ですか？
   - 動画は `.mp4`、`.mkv`、`.webm`、`.mov`、`.avi` に対応しています。
   - 画像は `.jpg`、`.jpeg`、`.png`、`.bmp`、`.webp` に対応しています。
-- 動画を削除するにはどうすればよいですか？
-  - メニューから直接動画を削除することはできません。「動画フォルダーを開く」を選び、動画ファイルを手動で削除してください。
-- 動画を追加しても壁紙が切り替わらないのはなぜですか？
+- 壁紙を削除するにはどうすればよいですか？
+  - メニューから直接壁紙を削除することはできません。「壁紙フォルダーを開く」を選び、壁紙ファイルを手動で削除してください。
+- 壁紙を追加しても壁紙が切り替わらないのはなぜですか？
   - モニターが 1 台の場合は、ファイルを 1 つだけインポートしたときに自動で適用されます。
-  - モニターが複数ある場合は、動画フォルダーに対応する動画や画像が一つもない状態で、ファイルを 1 つだけインポートしたときに自動で適用されます。
-  - それ以外の場合は、「動画を選択」または各モニターのメニューから手動で適用できます。
+  - モニターが複数ある場合は、壁紙フォルダーに対応形式の動画や画像が一つもない状態で、ファイルを 1 つだけインポートしたときに自動で適用されます。
+  - それ以外の場合は、「壁紙を選択」または各モニターのメニューから手動で適用できます。
 - 2 台のモニターに別々の壁紙を設定できますか？
   - はい。システムトレイの各モニターのメニューから、それぞれの壁紙を選択できます。
   - 一方の壁紙をもう一方に合わせて切り替えるには、そのモニターのメニューで「モニターに追従」を選び、追従先のモニターを選択します。
@@ -57,7 +57,7 @@
   - 既定の「画面を埋める」では、壁紙を中央に配置し、画面全体を覆うように端を切り取ります。
   - 「拡大縮小モード」のほかの設定をお試しください。
 - 複数のファイルを一度にインポートできますか？
-  - はい。「動画を追加」で複数の動画や画像を選択できます。
+  - はい。「壁紙を追加」で複数の動画や画像を選択できます。
 - 複数のファイルをインポートする場合、サイズの上限はありますか？
   - 複数ファイルをまとめてインポートする場合、合計サイズの既定の上限は 30 GiB です。ファイルを 1 つだけインポートする場合、合計サイズの制限はありません。
 - 複数のファイルをインポート中に「インポートをキャンセル」を選ぶと、インポート済みのファイルはどうなりますか？
@@ -67,21 +67,19 @@
 - 動画の画面が真っ黒になったり、再生が途切れたりする場合はどうすればいいですか？
   - 「詳細設定」>「ハードウェアデコード (自動で再起動します)」で別のモードをお試しください。
 - 壁紙のファイルはどこに保存されますか？
-  - システムトレイから「動画フォルダーを開く」を選ぶと、壁紙のファイルを確認できます。
+  - システムトレイから「壁紙フォルダーを開く」を選ぶと、壁紙のファイルを確認できます。
   - すべてのデータファイルは `%LOCALAPPDATA%\BB\BB Video Wallpaper\` に保存されます。
 - アンインストール後も、インポートした壁紙は残りますか？
   - はい。データファイルは `%LOCALAPPDATA%\BB\BB Video Wallpaper\` に残ります。
 
 ## 詳細な使い方
 
-**BB 動画壁紙**のデフォルト値の多くは変更できます。\
-「詳細設定」>「設定ファイルを開く」を選ぶか、`%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json` を直接開きます。\
+**BB 動画壁紙**のデフォルト値の多くは変更できます。「詳細設定」>「設定ファイルを開く」を選ぶか、`%LOCALAPPDATA%\BB\BB Video Wallpaper\config.json` を直接開きます。\
 下記の[デフォルト値](#デフォルト値)を参照してください。
 
 ## ログ
 
-問題が発生した場合は、`%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log` を確認してください。  
-ログには操作情報、警告、エラーが記録され、捕捉された例外には完全なスタックトレースが含まれます。  
+問題が発生した場合は、`%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.log` を確認してください。ログには操作情報、警告、エラーが記録され、捕捉された例外には完全なスタックトレースが含まれます。
 
 # 自分でビルドする場合
 
@@ -94,7 +92,7 @@
 
 1. リポジトリをクローンする
 
-```bash
+```
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
@@ -115,6 +113,7 @@ bb-video-wallpaper/
  ├─ bb_image_display.py
  ├─ bb_video_display.py
  ├─ config.py
+ ├─ display_painting.py
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py
@@ -132,54 +131,62 @@ bb-video-wallpaper/
 `create-vlc-lite.ps1` を右クリックし、「PowerShell で実行」を選択して `VLC-lite\` を作成します。\
 次に、`build.bat` をダブルクリックし、Inno Setup でパッケージ化するアプリをビルドします。
 
+> `run.bat` と `build.bat` は `python` コマンドを使用します。\
+> 問題が発生した場合は、スクリプト内の `python -m venv .venv` を `py -m venv .venv` に変更すると解決することがあります。
+
 > `create-vlc-lite.ps1` を実行すると、既存の `VLC-lite\` フォルダーは削除されます。
 
 ## 実行（手動）
 
-```bash
+```
 cd bb-video-wallpaper
 ```
 
 仮想環境を作成する
 
-```bash
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
 ```
 
 アプリを直接実行する
 
 > 管理者権限が必要です。
 
-```bash
-py bb-video-wallpaper.py
+```
+python bb-video-wallpaper.py
 ```
 
 アプリをビルドする
 
-```bash
-pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
+```
+pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
-ビルド後のファイルは `./dist` に生成されます。  
-その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。  
-以下のような構成になります。  
+ビルド後のファイルは `./dist` に生成されます。その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。\
+以下のような構成になります。
 
 ```
 Folder/
  ├─ _internal/
  │   └─ ...
- ├─ lang/
+ ├─ lang/                           <--
  │   └─ ...
- ├─ VLC/
+ ├─ VLC/                            <--
  │   ├─ plugins/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
  ├─ BB Video Wallpaper.exe
- └─ libvlc.dll
+ └─ libvlc.dll                      <--
 ```
+
+> `build.bat` に、Qt の翻訳ファイルを削除するコマンドが追加されました。
+>
+> ```
+> del "dist\BB Video Wallpaper\_internal\PySide6\translations\*.qm"
+> ```
 
 ## インストーラーの作成
 
@@ -192,27 +199,29 @@ Folder/
 名前 | 項目 | デフォルト値
 --- | --- | ---
 言語 | "language" | フィールドがない場合: インストール時の言語 > システム言語 > 繁体字中国語; フィールドが存在しても無効な場合: 繁体字中国語
+フォントサイズ | "fontSize" | 11 pt, 6-48
+各モニターの壁紙 | "screenWallpapers" | {}
+素材の拡大縮小モード | "scalingMode" | {}, 記録がない場合は fill
+素材の余白の色 | "backgroundColor" | {}, 全体を表示するときに自動で計算して保存
+モニターの追従関係 | "screenFollows" | {}
+起動時に追従関係を復元するまでの待機時間 | "followRestoreDelayMs" | 3000 ms, 0-60000, 保存済みの追従関係がある場合のみ待機
+追従モニターの定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
+追従モニターの同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000
+ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
+再起動後に再生状態を復元 | "restorePlaybackState" | true
+各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true
 起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 画面オフ時に自動一時停止 | "autoPauseIfScreenOff" | true
 バッテリー駆動時に自動一時停止 | "autoPauseIfOnBattery" | false
 自動一時停止の確認間隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
-ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
-フォントサイズ | "fontSize" | 11 pt, 6-48
-最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 プレビューサイズ | "previewSize" | 3 (標準), 0 はプレビューを無効化, 1-5 は 100-500 px に対応
 初回プレビュー表示までの待機時間 | "previewDelayMs" | 1000 ms, 0-10000
 項目から離れた後にプレビューモードを終了するまでの時間 | "previewResetDelayMs" | 2000 ms, 0-10000
 プレビューアニメーションの時間 | "previewAnimationDurationMs" | 140 ms, 0-10000
-複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数
+最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 最近の使用履歴 | "recentVideo" | [], 0-20 件
-各モニターの壁紙 | "screenWallpapers" | {}
-モニターの追従関係 | "screenFollows" | {}
-追従モニターの定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-追従モニターの同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000
-起動時に追従関係を復元するまでの待機時間 | "followRestoreDelayMs" | 3000 ms, 0-60000, 保存済みの追従関係がある場合のみ待機
-素材の拡大縮小モード | "scalingMode" | {}, 記録がない場合は fill
-素材の余白の色 | "backgroundColor" | {}, 全体を表示するときに自動で計算して保存
+複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数
 
 言語コードは `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`, `en-US` のいずれかと完全に一致する必要があります。例えば、システム言語が `en-GB` の場合、`en-US` には自動的に対応付けられません。
 
@@ -232,7 +241,6 @@ VLC の壁紙再生オプション |  | 音声無効, 動画タイトル非表�
 デスクトップが未準備の場合の再アタッチ待機時間 |  | 2 s
 壁紙の再アタッチ失敗時の再試行間隔 |  | 2 s
 壁紙の再アタッチ失敗時の再試行上限 |  | 再試行 2 回, 初回を含めて計 3 回
-VLC 停止時のウェイクアップ間隔 |  | 0.05 s
 起動時のデスクトップ準備確認間隔 |  | 1 s
 起動時のデスクトップ準備待ちタイムアウト |  | 120 s
 通知の表示時間 |  | 3 s
@@ -247,14 +255,11 @@ VLC 停止時のウェイクアップ間隔 |  | 0.05 s
 サムネイルの幅 |  | `previewSize * 100` px, 高さはメディアの縦横比に応じて調整; 必要なサイズのみ生成して個別にキャッシュ
 サムネイルの形式と品質 |  | PNG
 サムネイル用 VLC オプション |  | ハードウェアデコード (`--avcodec-hw=none`), 音声, 動画タイトル, OSD を無効化し、`--quiet` を有効化
+画像 1 枚あたりのメモリ割り当て上限 |  | 512 MiB、静止画のデコードと動画サムネイル用フレームの取得に適用
 動画情報の解析タイムアウト |  | 5 s
 動画フレームの取得タイムアウト |  | 10 s
-解析・取得待機中の確認間隔 |  | 0.05 s
 動画サムネイルに使用するフレーム |  | 最初にデコードされたフレーム
-対応する動画の拡張子 | SUPPORTED_VIDEO_EXTENSIONS | .mp4, .mkv, .webm, .mov, .avi
-対応する画像の拡張子 | SUPPORTED_IMAGE_EXTENSIONS | .jpg, .jpeg, .png, .bmp, .webp
 インポート時に追加で確保する空き容量 | IMPORT_RESERVE_BYTES | 200 MiB
-インポート時の読み取りブロックサイズ |  | SHA-256 計算・ファイルコピーともに 1 MiB
 最大化検出時の境界許容値 | FULLSCREEN_MARGIN | 4 px, モニターの作業領域を基準に判定
 最大化検出から除外するウィンドウタイトル | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
 最大化検出から除外するウィンドウクラス | SHELL_CLASSES | `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`
@@ -263,10 +268,10 @@ Windows 起動時の自動起動 |  | 既存タスクがなければ false; 実�
 
 # VLC
 
-`bb-video-wallpaper-setup.exe` には、**BB 動画壁紙**での動画再生に必要なコンポーネントのみを残した、削減版の **VLC 3.0.24** が含まれています。  
-VLC はオープンソースソフトウェアです。関連する著作権およびライセンス情報については、`インストール先/VLC/` にある VLC のライセンス文書をご確認ください。  
+`bb-video-wallpaper-setup.exe` には、**BB 動画壁紙**での動画再生に必要なコンポーネントのみを残した、削減版の **VLC 3.0.24** が含まれています。\
+VLC はオープンソースソフトウェアです。関連する著作権およびライセンス情報については、`インストール先/VLC/` にある VLC のライセンス文書をご確認ください。
 
 # ライセンス
 
-BB 動画壁紙は MIT License を採用しています。  
-ソフトウェアに含まれる VLC 3.0.24 の関連コンポーネントは、VLC に適用されるライセンス条件に従って提供されます。  
+**BB 動画壁紙**は MIT License を採用しています。\
+ソフトウェアに含まれる VLC 3.0.24 の関連コンポーネントは、VLC に適用されるライセンス条件に従って提供されます。

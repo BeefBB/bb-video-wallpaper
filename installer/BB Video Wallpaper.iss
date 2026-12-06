@@ -7,9 +7,19 @@
 #define MyAppNameCN "BB 视频壁纸"
 #define MyAppNameJA "BB 動画壁紙"
 #define MyAppNameKO "BB 동영상 배경화면"
-#define MyAppVersion "1.22.0"
 #define MyAppPublisher "BeefBB"
 #define MyAppExeName "BB Video Wallpaper.exe"
+#define BuildDir ProjectDir + "\dist\" + MyAppName
+
+#define VersionFile FileOpen(AddBackslash(SourcePath) + BuildDir + "\_internal\version.txt")
+#if !VersionFile
+  #error Packaged version.txt is missing.
+#endif
+#define MyAppVersion Trim(FileRead(VersionFile))
+#call FileClose(VersionFile)
+#if MyAppVersion == ""
+  #error Packaged version.txt is empty. Check the project version.txt and rebuild.
+#endif
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -67,7 +77,7 @@ korean.AppLanguage=ko-KR
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#ProjectDir}\dist\BB Video Wallpaper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [INI]
@@ -81,6 +91,39 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""BBVideoWallpaper"" /F
 Type: files; Name: "{app}\install-language.ini"
 
 [InstallDelete]
+Type: files; Name: "{app}\_internal\PySide6\translations\*.qm"
+
+Type: files; Name: "{app}\VLC\plugins\access\libaccess_mms_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libaccess_srt_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libaccess_wasapi_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libbluray-awt-j2se-1.4.1.jar"
+Type: files; Name: "{app}\VLC\plugins\access\libbluray-j2se-1.4.1.jar"
+Type: files; Name: "{app}\VLC\plugins\access\libcdda_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libdcp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libdshow_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libdtv_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libdvdnav_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libdvdread_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libftp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libhttp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libhttps_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\liblibbluray_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\liblive555_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\librist_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\librtp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libsatip_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libscreen_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libsdp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libsftp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libtcp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libudp_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libvcd_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\access\libvnc_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\codec\libx264_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\codec\libx26410b_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\codec\libx265_plugin.dll"
+Type: files; Name: "{app}\VLC\plugins\demux\libadaptive_plugin.dll"
+
 ; Remove only known shortcut names so upgrades can switch languages cleanly.
 Type: files; Name: "{autoprograms}\{#MyAppName}.lnk"
 Type: files; Name: "{autoprograms}\{#MyAppNameC}.lnk"

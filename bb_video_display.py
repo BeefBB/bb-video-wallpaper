@@ -72,6 +72,9 @@ class _TargetEvents(QAbstractNativeEventFilter):
     def nativeEventFilter(
         self, event_type: QByteArray | bytes | bytearray | memoryview, message: int
     ) -> tuple[bool, int]:
+        """
+        篩選目標視窗的尺寸, 位置與銷毀訊息, 透過 Qt 訊號通知影片輸出
+        """
 
         display = self._display()
         if display is None or event_type != b"windows_generic_MSG":
@@ -265,6 +268,9 @@ class Instance(QObject):
     _target_event = Signal(object, bool)
 
     def __init__(self, hardware_decoding: str = "any") -> None:
+        """
+        初始化播放與輸出狀態, 讓 Qt 透過事件佇列處理播放器與目標視窗的通知
+        """
 
         app = QApplication.instance()
         if app is None:
@@ -793,6 +799,9 @@ class Instance(QObject):
 
 
     def _apply_pending(self) -> None:
+        """
+        播放器就緒後套用待處理的進度與暫停要求, 尚無法定位時保留進度
+        """
 
         if self._player is None or not self._is_ready() or self._state == "stop":
             return
@@ -896,6 +905,9 @@ class Instance(QObject):
 
     @Slot(int, str)
     def _on_player_event(self, generation: int, kind: str) -> None:
+        """
+        處理本次播放的 VLC 事件, 依影像方向重啟輸出或更新版面並套用待處理的播放要求
+        """
 
         if generation != self._generation or self._state == "stop" or self._player is None:
             return

@@ -40,6 +40,9 @@ BACKGROUND_COLORS = {
 def add_previews(
     menu: QMenu, code: str, text: dict[str, str], chinese_text: dict[str, str], multiple: bool,
 ) -> None:
+    """
+    依指定語言與單螢幕或多螢幕配置, 加入各選單的預覽範例
+    """
 
     prefix = "多螢幕-" if multiple else "單螢幕-"
     positions = ("monitor_right", "monitor_primary", "monitor_upper_right")
@@ -56,6 +59,9 @@ def add_previews(
     def add_preview(
         name: str, *items: MenuItem, title_suffix: str = "", following: bool = False, disabled: tuple[str, ...] = (),
     ) -> None:
+        """
+        建立一個預覽選單, 依項目加入分隔線, 子選單或動作並設定色票與勾選狀態
+        """
 
         title = preview_titles.get(name, name).partition(" (")[0]
         preview = menu.addMenu(prefix + title + title_suffix)
@@ -105,11 +111,13 @@ def add_previews(
     )
 
     add_preview(
-        "options", "font_size", "preview_size", None, "auto_pause", None, "language", None, ("startup", False),
+        "options", "font_size", "preview_size", None, "auto_pause", None, "language", None,
+        ("startup", False), ("restore_playback_state", True),
     )
 
     add_preview(
         "advanced", "open_config_file", "open_log_folder", "clear_image_cache", "hardware_decoding", "reset_defaults",
+        None, "v1.xx.x", disabled=("v1.xx.x",),
     )
     add_preview(
         "hardware_decoding", ("hardware_decoding_auto", True), ("hardware_decoding_d3d11", False),
@@ -175,6 +183,9 @@ def add_previews(
 
 
 def main() -> int:
+    """
+    載入各語言文字, 在系統匣顯示單螢幕與多螢幕的選單預覽
+    """
 
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)

@@ -12,11 +12,6 @@ if (-not (Test-Path -LiteralPath $transformPlugin -PathType Leaf)) {
     throw "VLC video transform plugin was not found: $transformPlugin"
 }
 
-# This program uses libVLC only for silent, local video wallpaper playback.
-# Retain all modules in the selected playback-related categories so libVLC can
-# fall back safely for different local files and Windows GPU configurations.
-# Selected categories still include some audio, network, disc, and subtitle
-# modules; categories not listed below are omitted.
 $rootFiles = @(
     'libvlc.dll',
     'libvlccore.dll',
@@ -39,6 +34,39 @@ $pluginCategories = @(
     'video_output'
 )
 
+$excludedPlugins = @(
+    'access\libaccess_mms_plugin.dll',
+    'access\libaccess_srt_plugin.dll',
+    'access\libaccess_wasapi_plugin.dll',
+    'access\libbluray-awt-j2se-1.4.1.jar',
+    'access\libbluray-j2se-1.4.1.jar',
+    'access\libcdda_plugin.dll',
+    'access\libdcp_plugin.dll',
+    'access\libdshow_plugin.dll',
+    'access\libdtv_plugin.dll',
+    'access\libdvdnav_plugin.dll',
+    'access\libdvdread_plugin.dll',
+    'access\libftp_plugin.dll',
+    'access\libhttp_plugin.dll',
+    'access\libhttps_plugin.dll',
+    'access\liblibbluray_plugin.dll',
+    'access\liblive555_plugin.dll',
+    'access\librist_plugin.dll',
+    'access\librtp_plugin.dll',
+    'access\libsatip_plugin.dll',
+    'access\libscreen_plugin.dll',
+    'access\libsdp_plugin.dll',
+    'access\libsftp_plugin.dll',
+    'access\libtcp_plugin.dll',
+    'access\libudp_plugin.dll',
+    'access\libvcd_plugin.dll',
+    'access\libvnc_plugin.dll',
+    'codec\libx264_plugin.dll',
+    'codec\libx26410b_plugin.dll',
+    'codec\libx265_plugin.dll',
+    'demux\libadaptive_plugin.dll'
+)
+
 if (Test-Path $destination) {
     Remove-Item -LiteralPath $destination -Recurse -Force
 }
@@ -53,6 +81,7 @@ foreach ($category in $pluginCategories) {
     $targetDirectory = Join-Path $destination (Join-Path 'plugins' $category)
     New-Item -ItemType Directory -Path $targetDirectory -Force | Out-Null
     Get-ChildItem -LiteralPath (Join-Path (Join-Path $source 'plugins') $category) -File |
+        Where-Object { "$category\$($_.Name)" -notin $excludedPlugins } |
         Copy-Item -Destination $targetDirectory
 }
 

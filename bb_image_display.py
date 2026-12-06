@@ -44,6 +44,9 @@ class _TargetEvents(QAbstractNativeEventFilter):
 
 
     def nativeEventFilter(self, event_type, message) -> tuple[bool, int]:
+        """
+        目標視窗的大小或位置變更時同步圖片容器尺寸, 視窗銷毀時釋放容器
+        """
 
         window = self._window()
 
@@ -70,6 +73,9 @@ class _ImageWindow(QRasterWindow):
     """
 
     def __init__(self, image_path: Path, target_hwnd: int) -> None:
+        """
+        依圖片的方向資訊載入圖片, 設定不接收輸入的子視窗
+        """
 
         super().__init__()
 
@@ -182,6 +188,9 @@ class _ImageWindow(QRasterWindow):
 
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        """
+        依縮放模式繪製背景與圖片, 背景已包含前景時略過重複繪製
+        """
 
         if self.width() <= 0 or self.height() <= 0:
             return

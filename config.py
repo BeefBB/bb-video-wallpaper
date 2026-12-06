@@ -11,7 +11,9 @@ import re
 from configparser import ConfigParser, Error as ConfigParserError
 from datetime import datetime
 from pathlib import Path
+from shutil import copyfileobj
 
+from playback import PlaybackCommand
 from screen_follow import FollowGraph, valid_screen_id
 from thumbnails import get_ray_mode
 
@@ -20,18 +22,47 @@ logger = logging.getLogger(__name__)
 
 
 CONFIG_DEFAULTS = {
+    "restorePlaybackState": True,
     "autoPauseIfFullscreen": True,
     "autoPauseIfScreenOff": True,
     "autoPauseIfOnBattery": False,
 }
 
-CONFIG_KEYS = set(CONFIG_DEFAULTS) | {
-    "fontSize", "recentDisplayCount", "previewSize", "language", "recentVideo",
-    "screenWallpapers", "screenFollows", "scalingMode", "backgroundColor", "hardwareDecoding",
-    "maxBatchImportKiB", "previewDelayMs", "previewResetDelayMs", "previewAnimationDurationMs",
-    "fullscreenDetectionDelayMs", "autoPauseCheckIntervalMs",
-    "followSyncIntervalMs", "followSyncToleranceMs", "followRestoreDelayMs",
-}
+CONFIG_KEY_ORDER = (
+    # 介面
+    "language",
+    "fontSize",
+    # 桌布顯示
+    "screenWallpapers",
+    "scalingMode",
+    "backgroundColor",
+    # 螢幕跟隨
+    "screenFollows",
+    "followRestoreDelayMs",
+    "followSyncIntervalMs",
+    "followSyncToleranceMs",
+    # 播放
+    "hardwareDecoding",
+    "restorePlaybackState",
+    "screenPlaybackStates",
+    # 自動暫停
+    "autoPauseIfFullscreen",
+    "fullscreenDetectionDelayMs",
+    "autoPauseIfScreenOff",
+    "autoPauseIfOnBattery",
+    "autoPauseCheckIntervalMs",
+    # 預覽
+    "previewSize",
+    "previewDelayMs",
+    "previewResetDelayMs",
+    "previewAnimationDurationMs",
+    # 最近使用紀錄
+    "recentDisplayCount",
+    "recentVideo",
+    # 匯入
+    "maxBatchImportKiB",
+)
+CONFIG_KEYS = set(CONFIG_KEY_ORDER)
 
 SUPPORTED_LANGUAGES = {
     "繁體中文": "zh-TW",
@@ -131,6 +162,7 @@ class ConfigStore:
         self.config_path = config_path
         self.media_dir = media_dir
         self.lang_dir = lang_dir
+        self.media = MediaChanges(self)
 
 
     def _read_config(self):
@@ -176,7 +208,8 @@ class ConfigStore:
                         config = json.loads(candidate, object_pairs_hook=unique_object)
 
                     except json.JSONDecodeError as candidate_error:
-                        next_pending.append((candidate, candidate_error))
+                        if count == 1:
+                            next_pending.append((candidate, candidate_error))
                         continue
 
                     except ValueError:
@@ -237,7 +270,7 @@ class ConfigStore:
         return path.as_posix()
 
 
-    def _relative_media_path(self, path: Path) -> str:
+    def relative_media_path(self, path: Path) -> str:
         """
         將媒體路徑轉為可保存的相對路徑, 無效時拒絕保存
         """
@@ -268,7 +301,7 @@ class ConfigStore:
 
         config = raw.copy()
 
-        # 自動暫停選項, 使用布林值
+        # 開關選項, 使用布林值
         for key, default in CONFIG_DEFAULTS.items():
 
             if key not in config:
@@ -427,6 +460,20 @@ class ConfigStore:
 
         config["screenWallpapers"] = normalized_wallpapers
 
+        playback_states = config.get("screenPlaybackStates", {})
+        states = {}
+        if isinstance(playback_states, dict):
+            for screen_id, state in playback_states.items():
+                if (
+                    not valid_screen_id(screen_id) or screen_id in CONFIG_KEYS or
+                    state not in ("play", "pause", "stop")
+                ):
+                    report("設定欄位 screenPlaybackStates.%s 無效, 已移除", screen_id)
+                    continue
+                states[screen_id] = state
+        else:
+            report("設定欄位 screenPlaybackStates 必須是物件, 使用空物件")
+        config["screenPlaybackStates"] = states
 
         for key in ("scalingMode", "backgroundColor"):
             entries = config.get(key, {})
@@ -495,38 +542,11 @@ class ConfigStore:
         return config, issues
 
 
-    def remember_recent(self, path: Path) -> None:
-        """
-        保存最近紀錄
-        """
-
-        media_path = self._relative_media_path(path)
-        config = self.load()
-        recent = config["recentVideo"]
-        config["recentVideo"] = [media_path] + [
-            item for item in recent if Path(item) != Path(media_path)
-        ][:19]
-        self.save(config)
-
-
-    def remember_wallpaper(self, screen_id: str, path: Path) -> None:
-        """
-        保存單一螢幕的選擇
-        """
-
-        if not valid_screen_id(screen_id):
-            raise ValueError("無效的螢幕識別")
-
-        media_path = self._relative_media_path(path)
-        config = self.load()
-        config["screenWallpapers"][screen_id] = media_path
-        self.save(config)
-
-
-    def load(self, *, repair: bool=True) -> dict:
+    def load(self, *, repair: bool = True, for_update: bool = False) -> dict:
         """
         讀取並驗證設定, JSON 解析失敗時嘗試修復標點
         內容無法修復或最外層不是物件時使用預設值
+        for_update 讓呼叫端將修復後的設定與這次變更一併保存
         存取錯誤向外傳遞
         """
 
@@ -554,35 +574,50 @@ class ConfigStore:
 
         if repair and invalid:
 
-            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-
-            # 同一秒的一樣(根本不會有人會在一秒內改壞兩次)
+            # 存檔重試時沿用同一份壞檔的備份
+            timestamp = datetime.fromtimestamp(self.config_path.stat().st_mtime).strftime("%Y%m%d-%H%M%S-%f")
             backup_path = self.config_path.with_suffix(f".invalid-{timestamp}{self.config_path.suffix}")
 
+            created = False
             try:
-                self.config_path.rename(backup_path)
-                logger.warning("已將損壞的設定檔移至 %s", backup_path)
+                with self.config_path.open("rb") as source, backup_path.open("xb") as backup:
+                    created = True
+                    copyfileobj(source, backup)
+                logger.warning("已備份損壞的設定檔至 %s", backup_path)
 
             except FileExistsError:
                 pass
 
             except OSError:
-                logger.exception("無法將損壞的設定檔移至 %s", backup_path)
+                logger.exception("無法備份損壞的設定檔至 %s", backup_path)
+                if created:
+                    backup_path.unlink(missing_ok=True)
                 raise
 
-            self.save(config)
+            # 編輯時讓備份後的原檔保留到整筆變更寫入成功
+            if not for_update and not self.media.pending:
+                self.save(config)
 
         return config
 
 
     def save(self, config) -> bool:
+        """
+        先將設定寫入暫存檔再取代原檔, 失敗時清理暫存檔並回傳 False
+        """
 
         temp_path = self.config_path.with_suffix(".tmp")
 
         try:
+
+            ordered_config = {key: config[key] for key in CONFIG_KEY_ORDER if key in config}
+            for key, value in config.items():
+                if key not in ordered_config:
+                    ordered_config[key] = value
+
             with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(
-                    config,
+                    ordered_config,
                     f,
                     indent=2,
                     ensure_ascii=False
@@ -616,3 +651,84 @@ class ConfigStore:
 
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
+
+
+class MediaChanges:
+    """
+    在主執行緒收集桌布選擇與播放狀態的變更, 重試時套用到最新設定
+    """
+
+    def __init__(self, store: ConfigStore) -> None:
+
+        self.store = store
+        self.wallpapers: dict[str, str] = {}
+        self.playback_states: dict[str, PlaybackCommand] = {}
+        self.follows: dict[str, str | None] = {}
+        self.recent: list[str] = []
+        self.history_cleared = False
+
+
+    @property
+    def pending(self) -> bool:
+
+        return bool(self.wallpapers or self.playback_states or self.follows or self.recent or self.history_cleared)
+
+
+    def set_wallpaper(self, screen_id: str, media_path: str) -> None:
+
+        if not valid_screen_id(screen_id):
+            raise ValueError("無效的螢幕識別")
+        self.wallpapers[screen_id] = media_path
+
+
+    def use_recent(self, media_path: str) -> None:
+
+        key = Path(media_path)
+        self.recent = [media_path] + [item for item in self.recent if Path(item) != key][:19]
+
+
+    def clear_recent(self) -> None:
+
+        self.recent.clear()
+        self.history_cleared = True
+
+
+    def save(self, config: dict | None = None) -> dict | None:
+        """
+        失敗時保留待寫欄位, 回傳選單可使用的原設定
+        """
+
+        if not self.pending:
+            return config
+
+        if config is None:
+            try:
+                config = self.store.load(for_update=True)
+            except OSError:
+                return None
+
+        updated = config.copy()
+        updated["screenWallpapers"] = config["screenWallpapers"] | self.wallpapers
+        updated["screenPlaybackStates"] = config["screenPlaybackStates"] | self.playback_states
+        follows = config["screenFollows"].copy()
+        for follower, source in self.follows.items():
+            if source is None:
+                follows.pop(follower, None)
+            else:
+                follows[follower] = source
+        updated["screenFollows"] = follows
+
+        recent_keys = {Path(item) for item in self.recent}
+        previous = [] if self.history_cleared else config["recentVideo"]
+        updated["recentVideo"] = (self.recent + [item for item in previous if Path(item) not in recent_keys])[:20]
+
+        # 主動選取或清空時也保存驗證結果, 延後同步遇到相同桌布則略過寫入
+        if (self.recent or self.history_cleared or updated != config) and not self.store.save(updated):
+            return config
+
+        self.wallpapers.clear()
+        self.playback_states.clear()
+        self.follows.clear()
+        self.recent.clear()
+        self.history_cleared = False
+        return updated
