@@ -19,6 +19,7 @@ echo [2/6] Building with PyInstaller...
  --icon=icon/bb-video-wallpaper.ico ^
  --name="BB Video Wallpaper" ^
  --add-data "icon;icon" ^
+ --add-data "version.txt:." ^
  bb-video-wallpaper.py
 
 if errorlevel 1 (

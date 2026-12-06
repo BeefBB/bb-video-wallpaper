@@ -161,7 +161,7 @@ python bb-video-wallpaper.py
 Build the app
 
 ```
-pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
+pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
 After building, the output will be in `./dist`. Then place `lang/`, `VLC/`, and `libvlc.dll` next to the `.exe`.\

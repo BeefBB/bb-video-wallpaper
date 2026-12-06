@@ -1375,6 +1375,18 @@ class Tray:
         reset_action = QAction(tr("confirm_reset_defaults"), reset_menu)
         reset_action.triggered.connect(self.reset_defaults)
         reset_menu.addAction(reset_action)
+
+        try:
+            with Path(__file__).with_name("version.txt").open(encoding="utf-8") as version_file:
+                version = version_file.readline().strip()
+
+            if version:
+                self.advanced_menu.addSeparator()
+                version_action = self.advanced_menu.addAction(f"v{version}")
+                version_action.setEnabled(False)
+
+        except Exception:
+            pass
         # ################
 
         self.tray.setContextMenu(menu)

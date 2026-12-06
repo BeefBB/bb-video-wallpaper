@@ -161,7 +161,7 @@ python bb-video-wallpaper.py
 アプリをビルドする
 
 ```
-pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
+pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
 ビルド後のファイルは `./dist` に生成されます。その後、`lang/`、`VLC/`、`libvlc.dll` を `.exe` と同じ場所に配置してください。\

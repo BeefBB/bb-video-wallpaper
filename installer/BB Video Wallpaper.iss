@@ -7,9 +7,19 @@
 #define MyAppNameCN "BB 视频壁纸"
 #define MyAppNameJA "BB 動画壁紙"
 #define MyAppNameKO "BB 동영상 배경화면"
-#define MyAppVersion "1.22.0"
 #define MyAppPublisher "BeefBB"
 #define MyAppExeName "BB Video Wallpaper.exe"
+#define BuildDir ProjectDir + "\dist\" + MyAppName
+
+#define VersionFile FileOpen(AddBackslash(SourcePath) + BuildDir + "\_internal\version.txt")
+#if !VersionFile
+  #error Packaged version.txt is missing.
+#endif
+#define MyAppVersion Trim(FileRead(VersionFile))
+#call FileClose(VersionFile)
+#if MyAppVersion == ""
+  #error Packaged version.txt is empty. Check the project version.txt and rebuild.
+#endif
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -67,7 +77,7 @@ korean.AppLanguage=ko-KR
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#ProjectDir}\dist\BB Video Wallpaper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [INI]

@@ -161,7 +161,7 @@ python bb-video-wallpaper.py
 編譯
 
 ```
-pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" bb-video-wallpaper.py
+pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
 打包後會在 `./dist`, 然後將 `lang/`, `VLC/`, `libvlc.dll` 放在 .exe 旁邊\

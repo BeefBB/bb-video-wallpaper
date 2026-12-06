@@ -117,6 +117,7 @@ def add_previews(
 
     add_preview(
         "advanced", "open_config_file", "open_log_folder", "clear_image_cache", "hardware_decoding", "reset_defaults",
+        None, "v1.xx.x", disabled=("v1.xx.x",),
     )
     add_preview(
         "hardware_decoding", ("hardware_decoding_auto", True), ("hardware_decoding_d3d11", False),
