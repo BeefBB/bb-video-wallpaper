@@ -51,7 +51,8 @@ def add_previews(
         screen: f'{chinese_text["monitor"]} {number}' for number, screen in enumerate(screens, 1)
     }
     submenus = {
-        "select_video", "options", "advanced", "font_size", "preview_size", "auto_pause", "language",
+        "select_video", "options", "advanced", "font_size", "preview_size", "recent_display_count",
+        "auto_pause", "language",
         "hardware_decoding", "reset_defaults", "scaling_mode", "background_color", "follow_monitor",
         *screens,
     }
@@ -111,7 +112,7 @@ def add_previews(
     )
 
     add_preview(
-        "options", "font_size", "preview_size", None, "auto_pause", None, "language", None,
+        "options", "font_size", "preview_size", "recent_display_count", None, "auto_pause", None, "language", None,
         ("startup", False), ("restore_playback_state", True),
     )
 
@@ -173,6 +174,10 @@ def add_previews(
     sizes = ("size_largest", "size_large", "size_normal", "size_small", "size_smallest")
     add_preview("font_size", *((key, key == "size_small") for key in sizes))
     add_preview("preview_size", *((key, key == "size_normal") for key in sizes), ("preview_disabled", False))
+    add_preview(
+        "recent_display_count", ("recent_display_hidden", False),
+        *((str(count), count == 6) for count in (3, 6, 9, 12, 15)),
+    )
 
     add_preview(
         "auto_pause", ("auto_pause_fullscreen", True), ("auto_pause_screen_off", True),
