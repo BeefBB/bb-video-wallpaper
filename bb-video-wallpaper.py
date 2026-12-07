@@ -1173,11 +1173,12 @@ class Tray:
 
         # 設定檔
         config = config_store.load()
-        # 語言代碼, 字型大小, 縮圖預覽大小, 最近記錄顯示筆數, 首次顯示預覽的等待時間
+        # 語言代碼, 字型大小, 縮圖預覽大小, 每頁與最近記錄顯示筆數, 首次顯示預覽的等待時間
         # 離開選項後退出預覽模式的時間, 預覽動畫時間, 硬體解碼, 螢幕跟隨設定
         self.current_language_code = config["language"]
         self.font_size = config["fontSize"]
         self.preview_size = config["previewSize"]
+        self.media_page_size = config["mediaPageSize"]
         self.recent_display_count = config["recentDisplayCount"]
         self.preview_delay_ms = config["previewDelayMs"]
         self.preview_reset_delay_ms = config["previewResetDelayMs"]
@@ -1207,18 +1208,7 @@ class Tray:
             Qt.ConnectionType.QueuedConnection
         )
 
-        self.media_menu = MediaPreviewMenu(
-            tr("select_video"),
-            menu,
-            media_dir=MEDIA_DIR,
-            thumbnail_dir=THUMBNAIL_DIR,
-            loading_image_path=LOADING_IMAGE_PATH,
-            preview_size=self.preview_size,
-            preview_delay_ms=self.preview_delay_ms,
-            preview_reset_delay_ms=self.preview_reset_delay_ms,
-            preview_animation_duration_ms=self.preview_animation_duration_ms,
-            thumbnail_thread=self.thumbnail_thread
-        )
+        self.media_menu = self.create_media_menu(tr("select_video"), menu)
         self.media_menu.aboutToShow.connect(self.refresh_media_menu)
 
         self.add_media_action = QAction(tr("add_media"), menu)
@@ -1298,6 +1288,19 @@ class Tray:
 
             preview_size_menu.addAction(action)
             self.preview_size_actions[size] = action
+
+        media_page_size_menu = self.options_menu.addMenu(tr("media_page_size"))
+        media_page_size_menu.aboutToShow.connect(self.update_media_page_size)
+        media_page_size_group = QActionGroup(media_page_size_menu)
+        self.media_page_size_actions: dict[int, QAction] = {}
+
+        for size in (150, 110, 75, 50, 30, 15):
+            action = media_page_size_menu.addAction(str(size))
+            action.setCheckable(True)
+            action.setChecked(size == self.media_page_size)
+            media_page_size_group.addAction(action)
+            action.triggered.connect(lambda checked, value=size: self.update_media_page_size(value))
+            self.media_page_size_actions[size] = action
 
         recent_display_menu = self.options_menu.addMenu(tr("recent_display_count"))
         recent_display_menu.aboutToShow.connect(self.update_recent_display_count)
@@ -1550,6 +1553,22 @@ class Tray:
             break
 
 
+    def create_media_menu(self, title: str, parent: QMenu) -> MediaPreviewMenu:
+
+        return MediaPreviewMenu(
+            title,
+            parent,
+            media_dir=MEDIA_DIR,
+            thumbnail_dir=THUMBNAIL_DIR,
+            loading_image_path=LOADING_IMAGE_PATH,
+            preview_size=self.preview_size,
+            preview_delay_ms=self.preview_delay_ms,
+            preview_reset_delay_ms=self.preview_reset_delay_ms,
+            preview_animation_duration_ms=self.preview_animation_duration_ms,
+            thumbnail_thread=self.thumbnail_thread,
+        )
+
+
     def rebuild_screen_menus(self) -> None:
         """
         建立單螢幕選單與各螢幕子選單
@@ -1573,18 +1592,7 @@ class Tray:
 
             for screen_id in self.wallpapers:
 
-                menu = MediaPreviewMenu(
-                    "",
-                    self.menu,
-                    media_dir=MEDIA_DIR,
-                    thumbnail_dir=THUMBNAIL_DIR,
-                    loading_image_path=LOADING_IMAGE_PATH,
-                    preview_size=self.preview_size,
-                    preview_delay_ms=self.preview_delay_ms,
-                    preview_reset_delay_ms=self.preview_reset_delay_ms,
-                    preview_animation_duration_ms=self.preview_animation_duration_ms,
-                    thumbnail_thread=self.thumbnail_thread
-                )
+                menu = self.create_media_menu("", self.menu)
 
                 menu.aboutToShow.connect(
                     lambda s=screen_id, m=menu: self.refresh_screen_menu(s, m)
@@ -2093,8 +2101,38 @@ class Tray:
 
             return
 
-        for media_path in media_files:
+        self.populate_media_page(menu, screen_id, media_files, config["mediaPageSize"])
+
+
+    def populate_media_page(
+        self,
+        menu: MediaPreviewMenu,
+        screen_id: str | None,
+        media_files: list[Path],
+        page_size: int,
+        start: int = 0,
+    ) -> None:
+        """
+        加入本頁的桌布, 開啟更多時建立下一頁的項目
+        """
+
+        end = start + page_size
+        for media_path in media_files[start:end]:
             self.add_media_menu_action(media_path, screen_id, menu)
+
+        if end >= len(media_files):
+            return
+
+        next_page = self.create_media_menu(tr("more_wallpapers"), menu)
+        next_page.target_screen = menu.target_screen
+        next_page.set_display_config(menu.display_config)
+        next_page.aboutToShow.connect(
+            lambda: self.populate_media_page(next_page, screen_id, media_files, page_size, end),
+            Qt.ConnectionType.SingleShotConnection,
+        )
+
+        menu.addSeparator()
+        menu.addMenu(next_page)
 
 
     def clear_recent_media(self) -> None:
@@ -2497,6 +2535,31 @@ class Tray:
         self.preview_size = preview_size
         for menu in (self.media_menu, *self.screen_menus.values()):
             menu.set_preview_size(preview_size)
+
+
+    def update_media_page_size(self, size: int | None = None) -> None:
+        """
+        保存每頁顯示筆數與更新勾選
+        """
+
+        if self.is_exiting:
+            return
+
+        try:
+            config = config_store.load(for_update=size is not None)
+
+        except OSError:
+            pass
+
+        else:
+            self.media_page_size = config["mediaPageSize"]
+            if size is not None and size != self.media_page_size:
+                config["mediaPageSize"] = size
+                if config_store.save(config):
+                    self.media_page_size = size
+
+        for value, action in self.media_page_size_actions.items():
+            action.setChecked(value == self.media_page_size)
 
 
     def update_recent_display_count(self, count: int | None = None) -> None:

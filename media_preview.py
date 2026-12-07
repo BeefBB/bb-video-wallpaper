@@ -223,6 +223,9 @@ class MediaPreviewMenu(QMenu):
         if self.preview_mode:
             self.show_preview()
 
+        for submenu in self.findChildren(MediaPreviewMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            submenu.set_display_config(config)
+
 
     def _display_options(self, path: Path, screen: QScreen) -> tuple[str, str | None]:
 

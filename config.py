@@ -56,7 +56,8 @@ CONFIG_KEY_ORDER = (
     "previewDelayMs",
     "previewResetDelayMs",
     "previewAnimationDurationMs",
-    # 最近使用紀錄
+    # 媒體選單
+    "mediaPageSize",
     "recentDisplayCount",
     "recentVideo",
     # 匯入
@@ -344,8 +345,9 @@ class ConfigStore:
             report("設定欄位 previewSize 超出 0 到 5, 已限制範圍")
         config["previewSize"] = max(0, min(5, preview_size))
 
-        # 時間設定使用整數 ms, 各自限制範圍
+        # 整數設定, 各自限制範圍
         for key, default, minimum, maximum in (
+            ("mediaPageSize", 30, 10, 300),
             ("previewDelayMs", 1000, 0, 10000),
             ("previewResetDelayMs", 2000, 0, 10000),
             ("previewAnimationDurationMs", 140, 0, 10000),
