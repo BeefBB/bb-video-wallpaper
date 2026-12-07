@@ -219,6 +219,7 @@ Folder/
 首次显示预览的等待时间 | "previewDelayMs" | 1000 ms, 0-10000
 离开选项后退出预览模式的延迟 | "previewResetDelayMs" | 2000 ms, 0-10000
 预览动画时间 | "previewAnimationDurationMs" | 140 ms, 0-10000
+每页显示条数 | "mediaPageSize" | 30 条, 10-300
 最近记录显示条数 | "recentDisplayCount" | 6 条, 0-20
 最近使用记录 | "recentVideo" | [], 0-20 条
 多选导入总大小上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正整数

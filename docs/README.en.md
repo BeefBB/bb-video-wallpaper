@@ -219,6 +219,7 @@ Preview size | "previewSize" | 3 (Normal), 0 disables previews, 1-5 maps to 100-
 Delay before showing the first preview | "previewDelayMs" | 1000 ms, 0-10000
 Delay before leaving preview mode after moving away | "previewResetDelayMs" | 2000 ms, 0-10000
 Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-10000
+Items per page | "mediaPageSize" | 30 items, 10-300
 Number of recent entries to display | "recentDisplayCount" | 6 entries, 0-20
 Recently used media | "recentVideo" | [], 0-20 entries
 Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer

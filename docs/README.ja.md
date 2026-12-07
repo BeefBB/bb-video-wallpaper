@@ -219,6 +219,7 @@ Folder/
 初回プレビュー表示までの待機時間 | "previewDelayMs" | 1000 ms, 0-10000
 項目から離れた後にプレビューモードを終了するまでの時間 | "previewResetDelayMs" | 2000 ms, 0-10000
 プレビューアニメーションの時間 | "previewAnimationDurationMs" | 140 ms, 0-10000
+1ページの表示件数 | "mediaPageSize" | 30 件, 10-300
 最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 最近の使用履歴 | "recentVideo" | [], 0-20 件
 複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数

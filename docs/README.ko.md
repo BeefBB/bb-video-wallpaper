@@ -219,6 +219,7 @@ Folder/
 첫 미리보기 표시 전 대기 시간 | "previewDelayMs" | 1000 ms, 0-10000
 항목을 벗어난 뒤 미리보기 모드를 종료하기까지의 시간 | "previewResetDelayMs" | 2000 ms, 0-10000
 미리보기 애니메이션 시간 | "previewAnimationDurationMs" | 140 ms, 0-10000
+페이지당 표시 개수 | "mediaPageSize" | 30개, 10-300
 최근 기록 표시 개수 | "recentDisplayCount" | 6개, 0-20
 최근 사용 기록 | "recentVideo" | [], 0-20개
 여러 파일 선택 시 총 크기 제한 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 양의 정수
