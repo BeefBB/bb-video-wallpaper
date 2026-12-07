@@ -175,8 +175,8 @@ def add_previews(
     add_preview("font_size", *((key, key == "size_small") for key in sizes))
     add_preview("preview_size", *((key, key == "size_normal") for key in sizes), ("preview_disabled", False))
     add_preview(
-        "recent_display_count", ("recent_display_hidden", False),
-        *((str(count), count == 6) for count in (3, 6, 9, 12, 15)),
+        "recent_display_count", *((str(count), count == 6) for count in (15, 12, 9, 6, 3)),
+        ("recent_display_hidden", False),
     )
 
     add_preview(

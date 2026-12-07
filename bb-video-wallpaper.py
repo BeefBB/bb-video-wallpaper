@@ -1304,7 +1304,7 @@ class Tray:
         recent_display_group = QActionGroup(recent_display_menu)
         self.recent_display_actions: dict[int, QAction] = {}
 
-        for count in (0, 3, 6, 9, 12, 15):
+        for count in (15, 12, 9, 6, 3, 0):
             action = QAction(str(count) if count else tr("recent_display_hidden"), recent_display_menu)
             action.setCheckable(True)
             action.setChecked(count == self.recent_display_count)
