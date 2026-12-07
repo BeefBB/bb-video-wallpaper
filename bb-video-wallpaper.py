@@ -1173,11 +1173,12 @@ class Tray:
 
         # 設定檔
         config = config_store.load()
-        # 語言代碼, 字型大小, 縮圖預覽大小, 首次顯示預覽的等待時間
+        # 語言代碼, 字型大小, 縮圖預覽大小, 最近記錄顯示筆數, 首次顯示預覽的等待時間
         # 離開選項後退出預覽模式的時間, 預覽動畫時間, 硬體解碼, 螢幕跟隨設定
         self.current_language_code = config["language"]
         self.font_size = config["fontSize"]
         self.preview_size = config["previewSize"]
+        self.recent_display_count = config["recentDisplayCount"]
         self.preview_delay_ms = config["previewDelayMs"]
         self.preview_reset_delay_ms = config["previewResetDelayMs"]
         self.preview_animation_duration_ms = config["previewAnimationDurationMs"]
@@ -1297,6 +1298,22 @@ class Tray:
 
             preview_size_menu.addAction(action)
             self.preview_size_actions[size] = action
+
+        recent_display_menu = self.options_menu.addMenu(tr("recent_display_count"))
+        recent_display_menu.aboutToShow.connect(self.update_recent_display_count)
+        recent_display_group = QActionGroup(recent_display_menu)
+        self.recent_display_actions: dict[int, QAction] = {}
+
+        for count in (0, 3, 6, 9, 12, 15):
+            action = QAction(str(count) if count else tr("recent_display_hidden"), recent_display_menu)
+            action.setCheckable(True)
+            action.setChecked(count == self.recent_display_count)
+            recent_display_group.addAction(action)
+
+            action.triggered.connect(lambda checked, value=count: self.update_recent_display_count(value))
+
+            recent_display_menu.addAction(action)
+            self.recent_display_actions[count] = action
 
         self.options_menu.addSeparator()
 
@@ -2480,6 +2497,31 @@ class Tray:
         self.preview_size = preview_size
         for menu in (self.media_menu, *self.screen_menus.values()):
             menu.set_preview_size(preview_size)
+
+
+    def update_recent_display_count(self, count: int | None = None) -> None:
+        """
+        保存最近記錄顯示筆數
+        """
+
+        if self.is_exiting:
+            return
+
+        try:
+            config = config_store.load(for_update=True)
+
+        except OSError:
+            pass
+
+        else:
+            self.recent_display_count = config["recentDisplayCount"]
+            if count is not None and count != self.recent_display_count:
+                config["recentDisplayCount"] = count
+                if config_store.save(config):
+                    self.recent_display_count = count
+
+        for value, action in self.recent_display_actions.items():
+            action.setChecked(value == self.recent_display_count)
 
 
     def toggle_startup(self, checked: bool) -> None:

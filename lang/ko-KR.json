@@ -88,6 +88,8 @@
   "font_size": "글자 크기",
   "preview_size": "미리보기 크기",
   "preview_disabled": "미리보기 사용 안 함",
+  "recent_display_count": "최근 기록 표시 개수",
+  "recent_display_hidden": "표시 안 함",
   "size_largest": "아주 크게",
   "size_large": "크게",
   "size_normal": "보통",

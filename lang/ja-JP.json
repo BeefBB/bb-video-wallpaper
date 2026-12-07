@@ -88,6 +88,8 @@
   "font_size": "文字サイズ",
   "preview_size": "プレビューサイズ",
   "preview_disabled": "プレビューを無効化",
+  "recent_display_count": "最近の使用履歴の表示件数",
+  "recent_display_hidden": "表示しない",
   "size_largest": "特大",
   "size_large": "大",
   "size_normal": "標準",

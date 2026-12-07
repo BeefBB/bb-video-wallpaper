@@ -88,6 +88,8 @@
   "font_size": "Text Size",
   "preview_size": "Preview Size",
   "preview_disabled": "Disable Preview",
+  "recent_display_count": "Recent Items to Show",
+  "recent_display_hidden": "Hide",
   "size_largest": "Extra Large",
   "size_large": "Large",
   "size_normal": "Normal",

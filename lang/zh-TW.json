@@ -88,6 +88,8 @@
   "font_size": "文字大小",
   "preview_size": "預覽大小",
   "preview_disabled": "禁用預覽",
+  "recent_display_count": "最近記錄顯示筆數",
+  "recent_display_hidden": "不顯示",
   "size_largest": "極大",
   "size_large": "大",
   "size_normal": "普通",
