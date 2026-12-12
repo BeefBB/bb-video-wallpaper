@@ -5,8 +5,10 @@
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QToolTip, QWidget
-from PySide6.QtCore import QEasingCurve, QEvent, QMetaObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QToolTip
+from PySide6.QtCore import (
+    QEasingCurve, QEvent, QMetaObject, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot,
+)
 from PySide6.QtGui import QAction, QColor, QCursor, QImage, QPainter, QPixmap, QScreen
 
 from config import get_scaling_mode
@@ -15,15 +17,14 @@ from thumbnails import ThumbnailRequest, ThumbnailThread, get_ray_mode
 from windows_integration import screen_pixel_size
 
 
-class MediaPreviewMenu(QMenu):
+class MediaPreviewController(QObject):
     """
-    桌布選單的懸停預覽, 在背景驗證並載入對應縮圖
+    同一桌布選單的所有分頁共用預覽視窗與懸停狀態
     """
 
     def __init__(
         self,
-        title: str,
-        parent: QWidget | None = None,
+        parent: QMenu,
         *,
         media_dir: Path,
         thumbnail_dir: Path,
@@ -38,14 +39,13 @@ class MediaPreviewMenu(QMenu):
         建立懸停預覽視窗與計時器, 連接共用或自行建立的縮圖執行緒
         """
 
-        super().__init__(title, parent)
-        self.setMouseTracking(True)
+        super().__init__(parent)
         self.target_screen: QScreen | None = None
         self.media_dir = media_dir
         self.display_config: dict = {}
 
         # 預覽視窗不搶焦點, 不攔截滑鼠事件
-        self.preview = QLabel(self, Qt.WindowType.ToolTip)
+        self.preview = QLabel(parent, Qt.WindowType.ToolTip)
         self.preview.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.preview.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.preview.setStyleSheet("background: #202020; padding: 4px;")
@@ -56,6 +56,7 @@ class MediaPreviewMenu(QMenu):
 
         self.loading_image_path = loading_image_path
         self.preview_mode = False
+        self.preview_menu: QMenu | None = None
         self.preview_action: QAction | None = None
         self.preview_requests: tuple[ThumbnailRequest, ...] = ()
         self.displayed_request: ThumbnailRequest | None = None
@@ -110,47 +111,20 @@ class MediaPreviewMenu(QMenu):
         self.preview_pixmap = self.loading_pixmap
 
 
-    def event(self, event) -> bool:
-
-        if event.type() == QEvent.Type.ToolTip:
-
-            action = self.actionAt(event.pos())
-            # 空提示會回退到項目文字, 因此直接略過未截斷項目的提示事件
-            if (
-                action is None or
-                action.data() is None or
-                action.text() == action.toolTip().replace("&", "&&")
-            ):
-                QToolTip.hideText()
-                return True
-
-        return super().event(event)
-
-
-    def mouseMoveEvent(self, event) -> None:
+    def hover(self, menu: QMenu, action: QAction) -> None:
         """
         首次移入媒體項目時延遲顯示預覽, 已在預覽模式時立即切換
         """
 
-        super().mouseMoveEvent(event)
-
         if self.preview_size == 0:
-            return
-
-        action = self.actionAt(event.position().toPoint())
-        if (
-            action is None or
-            not action.isEnabled() or
-            action.data() is None
-        ):
-            self.leave_preview()
             return
 
         self.reset_timer.stop()
 
-        if action == self.preview_action:
+        if menu is self.preview_menu and action == self.preview_action:
             return
 
+        self.preview_menu = menu
         self.preview_action = action
 
         if self.preview_mode:
@@ -160,40 +134,34 @@ class MediaPreviewMenu(QMenu):
             self.preview_timer.start()
 
 
-    def leaveEvent(self, event) -> None:
-
-        self.leave_preview()
-
-        super().leaveEvent(event)
-
-
-    def hideEvent(self, event) -> None:
-
-        self.reset_preview()
-
-        super().hideEvent(event)
-
-
-    def leave_preview(self) -> None:
+    def leave(self, menu: QMenu) -> None:
         """
-        隱藏預覽並清除目前的縮圖請求, 延遲退出預覽模式
+        舊分頁的離開或隱藏事件可能晚於新分頁的懸停事件
         """
+
+        if menu is not self.preview_menu:
+            return
+
+        self._hide_preview()
+        if self.preview_mode:
+            self.reset_timer.start()
+
+
+    def _hide_preview(self) -> None:
 
         self.preview_timer.stop()
         self.preview_animation.stop()
+        self.preview_menu = None
         self.preview_action = None
         self.preview_requests = ()
         self.displayed_request = None
         self._watch_preview_screen(None)
         self.preview.hide()
 
-        if self.preview_mode and not self.reset_timer.isActive():
-            self.reset_timer.start()
-
 
     def reset_preview(self) -> None:
 
-        self.leave_preview()
+        self._hide_preview()
         self.reset_timer.stop()
         self.preview_pixmap = QPixmap()
         self.preview_mode = False
@@ -223,9 +191,6 @@ class MediaPreviewMenu(QMenu):
         if self.preview_mode:
             self.show_preview()
 
-        for submenu in self.findChildren(MediaPreviewMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
-            submenu.set_display_config(config)
-
 
     def _display_options(self, path: Path, screen: QScreen) -> tuple[str, str | None]:
 
@@ -241,19 +206,21 @@ class MediaPreviewMenu(QMenu):
         確認游標仍在目前項目, 依目標螢幕設定請求縮圖並顯示預覽
         """
 
+        menu = self.preview_menu
         action = self.preview_action
         cursor = QCursor.pos()
 
         if (
             self.preview_size == 0 or
-            not self.isVisible() or
+            menu is None or
+            not menu.isVisible() or
             action is None or
-            self.actionAt(self.mapFromGlobal(cursor)) != action
+            menu.actionAt(menu.mapFromGlobal(cursor)) != action
         ):
             return
 
         path = Path(action.data())
-        screen = QApplication.screenAt(cursor) or self.screen()
+        screen = QApplication.screenAt(cursor) or menu.screen()
         target_screen = self.target_screen or screen
         self._watch_preview_screen(target_screen)
         mode, background = self._display_options(path, target_screen)
@@ -264,7 +231,7 @@ class MediaPreviewMenu(QMenu):
             self.displayed_request = None
             self.preview_pixmap = self.loading_pixmap
             self.thumbnail_thread.request(*requests, priority=True)
-        self.display_preview(action, screen, target_screen, mode, background)
+        self.display_preview(menu, action, screen, target_screen, mode, background)
 
 
     def _get_preview_requests(
@@ -308,7 +275,7 @@ class MediaPreviewMenu(QMenu):
 
 
     def display_preview(
-        self, action: QAction, screen: QScreen, target_screen: QScreen, mode: str, background: str | None
+        self, menu: QMenu, action: QAction, screen: QScreen, target_screen: QScreen, mode: str, background: str | None
     ) -> None:
         """
         依目標螢幕比例與縮放模式繪製預覽, 將預覽視窗移到選單旁的可見範圍
@@ -360,13 +327,13 @@ class MediaPreviewMenu(QMenu):
         self.preview.setFixedSize(size + QSize(8, 8))
 
         # 優先放在選單左側, 空間不足時改放右側
-        menu_rect = self.frameGeometry()
+        menu_rect = menu.frameGeometry()
         x = menu_rect.left() - self.preview.width() - 8
 
         if x < available.left():
             x = menu_rect.right() + 8
 
-        y = self.mapToGlobal(self.actionGeometry(action).topLeft()).y()
+        y = menu.mapToGlobal(menu.actionGeometry(action).topLeft()).y()
         x = max(available.left(), min(x, available.right() - self.preview.width() + 1))
         y = max(available.top(), min(y, available.bottom() - self.preview.height() + 1))
 
@@ -390,3 +357,54 @@ class MediaPreviewMenu(QMenu):
 
         self.preview.show()
         self.preview_mode = True
+
+
+class MediaPreviewMenu(QMenu):
+    """
+    桌布選單分頁, 將懸停項目交給共用的預覽控制器
+    """
+
+    controller: MediaPreviewController
+
+    def event(self, event) -> bool:
+
+        if event.type() == QEvent.Type.ToolTip:
+
+            action = self.actionAt(event.pos())
+            # 空提示會回退到項目文字, 因此直接略過未截斷項目的提示事件
+            if (
+                action is None or
+                action.data() is None or
+                action.text() == action.toolTip().replace("&", "&&")
+            ):
+                QToolTip.hideText()
+                return True
+
+        return super().event(event)
+
+
+    def mouseMoveEvent(self, event) -> None:
+
+        super().mouseMoveEvent(event)
+
+        action = self.actionAt(event.position().toPoint())
+        if action is None or not action.isEnabled() or action.data() is None:
+            self.controller.leave(self)
+        else:
+            self.controller.hover(self, action)
+
+
+    def leaveEvent(self, event) -> None:
+
+        self.controller.leave(self)
+        super().leaveEvent(event)
+
+
+    def hideEvent(self, event) -> None:
+
+        if self.controller.parent() is self:
+            self.controller.reset_preview()
+        else:
+            self.controller.leave(self)
+
+        super().hideEvent(event)

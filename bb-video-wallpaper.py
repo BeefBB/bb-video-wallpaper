@@ -21,7 +21,7 @@ import bb_image_display
 import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
-from media_preview import MediaPreviewMenu
+from media_preview import MediaPreviewController, MediaPreviewMenu
 from playback import AutoPauseReason, PlaybackCommand, PlaybackState, update_auto_pause
 from screen_follow import AutoPauseHandler, FollowController
 from thumbnails import (
@@ -1555,9 +1555,14 @@ class Tray:
 
     def create_media_menu(self, title: str, parent: QMenu) -> MediaPreviewMenu:
 
-        return MediaPreviewMenu(
-            title,
-            parent,
+        menu = MediaPreviewMenu(title, parent)
+        menu.setMouseTracking(True)
+        if isinstance(parent, MediaPreviewMenu):
+            menu.controller = parent.controller
+            return menu
+
+        menu.controller = MediaPreviewController(
+            menu,
             media_dir=MEDIA_DIR,
             thumbnail_dir=THUMBNAIL_DIR,
             loading_image_path=LOADING_IMAGE_PATH,
@@ -1567,6 +1572,7 @@ class Tray:
             preview_animation_duration_ms=self.preview_animation_duration_ms,
             thumbnail_thread=self.thumbnail_thread,
         )
+        return menu
 
 
     def rebuild_screen_menus(self) -> None:
@@ -1574,13 +1580,13 @@ class Tray:
         建立單螢幕選單與各螢幕子選單
         """
 
-        self.media_menu.reset_preview()
+        self.media_menu.controller.reset_preview()
         self.menu.removeAction(self.media_menu.menuAction())
 
         for menu in self.screen_menus.values():
             self.menu.removeAction(menu.menuAction())
             menu.close()
-            menu.reset_preview()
+            menu.controller.reset_preview()
             menu.deleteLater()
 
         self.screen_menus.clear()
@@ -1766,7 +1772,7 @@ class Tray:
         建立指定螢幕的操作與媒體選單
         """
 
-        menu.reset_preview()
+        menu.controller.reset_preview()
 
         # clear() 只移除子選單入口, 子選單本體需另外釋放
         for action in menu.actions():
@@ -1901,7 +1907,7 @@ class Tray:
                 target.apply_scaling(config)
 
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
         self.request_backgrounds()
 
@@ -1936,7 +1942,7 @@ class Tray:
 
 
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
 
         for target in self.wallpapers.values():
@@ -1996,7 +2002,7 @@ class Tray:
             if wallpaper.current_media == request.path:
                 wallpaper.apply_scaling(config)
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
 
     def add_follow_menu(self, menu: QMenu, screen_id: str) -> None:
@@ -2056,7 +2062,7 @@ class Tray:
             except OSError:
                 return
 
-        self.media_menu.reset_preview()
+        self.media_menu.controller.reset_preview()
 
         for action in self.media_menu.actions():
             submenu = action.menu()
@@ -2078,9 +2084,9 @@ class Tray:
         self.add_scaling_menu(menu, screen_id, config)
         menu.addSeparator()
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
-        menu.target_screen = wallpaper.target_screen if wallpaper is not None else None
+        menu.controller.target_screen = wallpaper.target_screen if wallpaper is not None else None
 
-        menu.set_display_config(config)
+        menu.controller.set_display_config(config)
         recent = config["recentVideo"][:config["recentDisplayCount"]]
 
         for media_path in recent:
@@ -2124,8 +2130,6 @@ class Tray:
             return
 
         next_page = self.create_media_menu(tr("more_wallpapers"), menu)
-        next_page.target_screen = menu.target_screen
-        next_page.set_display_config(menu.display_config)
         next_page.aboutToShow.connect(
             lambda: self.populate_media_page(next_page, screen_id, media_files, page_size, end),
             Qt.ConnectionType.SingleShotConnection,
@@ -2534,7 +2538,7 @@ class Tray:
 
         self.preview_size = preview_size
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_preview_size(preview_size)
+            menu.controller.set_preview_size(preview_size)
 
 
     def update_media_page_size(self, size: int | None = None) -> None:
@@ -2626,9 +2630,9 @@ class Tray:
         self.image_cache_clear_thread.wait()
 
         for menu in self.screen_menus.values():
-            menu.reset_preview()
+            menu.controller.reset_preview()
 
-        self.media_menu.reset_preview()
+        self.media_menu.controller.reset_preview()
         wallpapers = tuple(self.wallpapers.items())
         self.wallpapers.clear()
 
