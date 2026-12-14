@@ -44,8 +44,9 @@ class MediaPreviewController(QObject):
         self.media_dir = media_dir
         self.display_config: dict = {}
 
-        # 預覽視窗不搶焦點, 不攔截滑鼠事件
-        self.preview = QLabel(parent, Qt.WindowType.ToolTip)
+        # 預覽視窗不指定父視窗, 避免 Windows 顯示預覽時將第一頁帶到前方
+        self.preview = QLabel(None, Qt.WindowType.ToolTip)
+        self.destroyed.connect(self.preview.deleteLater)
         self.preview.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.preview.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.preview.setStyleSheet("background: #202020; padding: 4px;")
