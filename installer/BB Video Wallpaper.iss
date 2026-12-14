@@ -140,6 +140,6 @@ Type: files; Name: "{autodesktop}\{#MyAppNameKO}.lnk"
 Name: "{autoprograms}\{cm:ShortcutName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{cm:ShortcutName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
-;[Run]
-;Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
