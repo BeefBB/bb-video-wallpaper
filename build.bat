@@ -41,9 +41,6 @@ echo [4/6] Copying VLC files...
 xcopy /E /I /Y "VLC-lite" "dist\BB Video Wallpaper\VLC"
 if errorlevel 1 goto copy_failed
 
-copy /Y "VLC-lite\libvlc.dll" "dist\BB Video Wallpaper\libvlc.dll"
-if errorlevel 1 goto copy_failed
-
 echo.
 echo [5/6] Copying Language files...
 

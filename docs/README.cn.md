@@ -96,7 +96,7 @@
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
-2. 将 `VLC\` 文件夹复制到项目中，再将其中的 `libvlc.dll` 复制一份到项目根目录
+2. 将整个 `VLC\` 文件夹复制到项目根目录
 
 ```
 bb-video-wallpaper/
@@ -120,7 +120,6 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
@@ -164,7 +163,7 @@ python bb-video-wallpaper.py
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
-打包后会生成在 `./dist`。然后将 `lang/`、`VLC/`、`libvlc.dll` 放在 `.exe` 旁边。\
+打包后，将 `lang/` 和 `VLC/` 复制到 `dist/BB Video Wallpaper/`，与 `.exe` 放在同一层。\
 打包后的目录结构如下。
 
 ```
@@ -178,8 +177,7 @@ Folder/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
- ├─ BB Video Wallpaper.exe
- └─ libvlc.dll                      <--
+ └─ BB Video Wallpaper.exe
 ```
 
 > 在 `build.bat` 中，额外多了清除 Qt 翻译文件的指令

@@ -96,7 +96,7 @@
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
-2. `VLC\` 폴더를 프로젝트에 복사하고 그 안의 `libvlc.dll`도 프로젝트 루트에 별도로 복사
+2. `VLC\` 폴더 전체를 프로젝트 루트에 복사
 
 ```
 bb-video-wallpaper/
@@ -120,7 +120,6 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
@@ -164,7 +163,7 @@ python bb-video-wallpaper.py
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
-빌드 결과는 `./dist`에 생성됩니다. 그런 다음 `lang/`, `VLC/`, `libvlc.dll`을 `.exe` 옆에 배치하세요.\
+빌드 후 `.exe`가 있는 `dist/BB Video Wallpaper/` 폴더에 `lang/`과 `VLC/`를 복사하세요.\
 최종 폴더 구조는 다음과 같습니다.
 
 ```
@@ -178,8 +177,7 @@ Folder/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
- ├─ BB Video Wallpaper.exe
- └─ libvlc.dll                      <--
+ └─ BB Video Wallpaper.exe
 ```
 
 > `build.bat`에 Qt 번역 파일을 삭제하는 명령이 추가되었습니다.
