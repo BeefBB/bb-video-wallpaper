@@ -2075,7 +2075,8 @@ class Tray:
         recent = [MEDIA_DIR / path for path in config["recentVideo"][:config["recentDisplayCount"]]]
 
         # 每欄最多占半個螢幕, 預留勾選欄與選單邊距
-        screen = QApplication.screenAt(QCursor.pos()) or menu.screen()
+        parent = menu.parentWidget()
+        screen = parent.screen() if isinstance(parent, QMenu) and parent.isVisible() else menu.screen()
         available_width = screen.availableGeometry().width()
         metrics = menu.fontMetrics()
         name_width = max(1, available_width // 2 - 64)
