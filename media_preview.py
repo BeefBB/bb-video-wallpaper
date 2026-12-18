@@ -461,7 +461,10 @@ class MediaPreviewMenu(QMenu):
 
         columns.append((end, remaining))
 
-        screen_height = self.screen().availableGeometry().height()
+        # 子選單首次顯示前可能仍指向主螢幕, 依已顯示的父選單計算分欄高度
+        parent = self.parentWidget()
+        screen = parent.screen() if isinstance(parent, QMenu) and parent.isVisible() else self.screen()
+        screen_height = screen.availableGeometry().height()
         tallest = max(height for _, height in columns)
         self._column_style.column_margin = (screen_height - tallest) // 2 - top
         self.setStyle(self._column_style)
