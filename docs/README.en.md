@@ -96,7 +96,7 @@ If you encounter a problem, check `%LOCALAPPDATA%\BB\BB Video Wallpaper\log\log.
 git clone https://github.com/BeefBB/bb-video-wallpaper.git
 ```
 
-2. Copy the `VLC\` folder into the project and place a copy of its `libvlc.dll` at the project root
+2. Copy the entire `VLC\` folder to the project root
 
 ```
 bb-video-wallpaper/
@@ -120,7 +120,6 @@ bb-video-wallpaper/
  ├─ screen_follow.py
  ├─ windows_integration.py
  ├─ thumbnails.py
- ├─ libvlc.dll                      <--
  └─ requirements.txt
 ```
 
@@ -164,7 +163,7 @@ Build the app
 pyinstaller --noconfirm --onedir --noconsole --uac-admin --icon=icon/bb-video-wallpaper.ico --name="BB Video Wallpaper" --add-data "icon;icon" --add-data "version.txt:." bb-video-wallpaper.py
 ```
 
-After building, the output will be in `./dist`. Then place `lang/`, `VLC/`, and `libvlc.dll` next to the `.exe`.\
+After building, copy `lang/` and `VLC/` into `dist/BB Video Wallpaper/` alongside the `.exe`.\
 The final folder structure should look like this.
 
 ```
@@ -178,8 +177,7 @@ Folder/
  │   ├─ libvlc.dll
  │   ├─ libvlccore.dll
  │   └─ ...
- ├─ BB Video Wallpaper.exe
- └─ libvlc.dll                      <--
+ └─ BB Video Wallpaper.exe
 ```
 
 > In `build.bat`, an extra command was added to remove the Qt translation files.
@@ -219,6 +217,7 @@ Preview size | "previewSize" | 3 (Normal), 0 disables previews, 1-5 maps to 100-
 Delay before showing the first preview | "previewDelayMs" | 1000 ms, 0-10000
 Delay before leaving preview mode after moving away | "previewResetDelayMs" | 2000 ms, 0-10000
 Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-10000
+Items per page | "mediaPageSize" | 30 items, 10-300
 Number of recent entries to display | "recentDisplayCount" | 6 entries, 0-20
 Recently used media | "recentVideo" | [], 0-20 entries
 Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer

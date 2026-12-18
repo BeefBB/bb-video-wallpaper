@@ -21,7 +21,7 @@ import bb_image_display
 import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
-from media_preview import MediaPreviewMenu
+from media_preview import MediaPreviewController, MediaPreviewMenu
 from playback import AutoPauseReason, PlaybackCommand, PlaybackState, update_auto_pause
 from screen_follow import AutoPauseHandler, FollowController
 from thumbnails import (
@@ -1173,11 +1173,13 @@ class Tray:
 
         # 設定檔
         config = config_store.load()
-        # 語言代碼, 字型大小, 縮圖預覽大小, 首次顯示預覽的等待時間
+        # 語言代碼, 字型大小, 縮圖預覽大小, 每頁與最近記錄顯示筆數, 首次顯示預覽的等待時間
         # 離開選項後退出預覽模式的時間, 預覽動畫時間, 硬體解碼, 螢幕跟隨設定
         self.current_language_code = config["language"]
         self.font_size = config["fontSize"]
         self.preview_size = config["previewSize"]
+        self.media_page_size = config["mediaPageSize"]
+        self.recent_display_count = config["recentDisplayCount"]
         self.preview_delay_ms = config["previewDelayMs"]
         self.preview_reset_delay_ms = config["previewResetDelayMs"]
         self.preview_animation_duration_ms = config["previewAnimationDurationMs"]
@@ -1206,18 +1208,7 @@ class Tray:
             Qt.ConnectionType.QueuedConnection
         )
 
-        self.media_menu = MediaPreviewMenu(
-            tr("select_video"),
-            menu,
-            media_dir=MEDIA_DIR,
-            thumbnail_dir=THUMBNAIL_DIR,
-            loading_image_path=LOADING_IMAGE_PATH,
-            preview_size=self.preview_size,
-            preview_delay_ms=self.preview_delay_ms,
-            preview_reset_delay_ms=self.preview_reset_delay_ms,
-            preview_animation_duration_ms=self.preview_animation_duration_ms,
-            thumbnail_thread=self.thumbnail_thread
-        )
+        self.media_menu = self.create_media_menu(tr("select_video"), menu)
         self.media_menu.aboutToShow.connect(self.refresh_media_menu)
 
         self.add_media_action = QAction(tr("add_media"), menu)
@@ -1297,6 +1288,35 @@ class Tray:
 
             preview_size_menu.addAction(action)
             self.preview_size_actions[size] = action
+
+        media_page_size_menu = self.options_menu.addMenu(tr("media_page_size"))
+        media_page_size_menu.aboutToShow.connect(self.update_media_page_size)
+        media_page_size_group = QActionGroup(media_page_size_menu)
+        self.media_page_size_actions: dict[int, QAction] = {}
+
+        for size in (150, 110, 75, 50, 30, 15):
+            action = media_page_size_menu.addAction(str(size))
+            action.setCheckable(True)
+            action.setChecked(size == self.media_page_size)
+            media_page_size_group.addAction(action)
+            action.triggered.connect(lambda checked, value=size: self.update_media_page_size(value))
+            self.media_page_size_actions[size] = action
+
+        recent_display_menu = self.options_menu.addMenu(tr("recent_display_count"))
+        recent_display_menu.aboutToShow.connect(self.update_recent_display_count)
+        recent_display_group = QActionGroup(recent_display_menu)
+        self.recent_display_actions: dict[int, QAction] = {}
+
+        for count in (15, 12, 9, 6, 3, 0):
+            action = QAction(str(count) if count else tr("recent_display_hidden"), recent_display_menu)
+            action.setCheckable(True)
+            action.setChecked(count == self.recent_display_count)
+            recent_display_group.addAction(action)
+
+            action.triggered.connect(lambda checked, value=count: self.update_recent_display_count(value))
+
+            recent_display_menu.addAction(action)
+            self.recent_display_actions[count] = action
 
         self.options_menu.addSeparator()
 
@@ -1533,18 +1553,38 @@ class Tray:
             break
 
 
+    def create_media_menu(self, title: str, parent: QMenu) -> MediaPreviewMenu:
+
+        menu = MediaPreviewMenu(title, parent)
+        menu.setMouseTracking(True)
+        menu.setToolTipsVisible(True)
+
+        menu.controller = MediaPreviewController(
+            menu,
+            media_dir=MEDIA_DIR,
+            thumbnail_dir=THUMBNAIL_DIR,
+            loading_image_path=LOADING_IMAGE_PATH,
+            preview_size=self.preview_size,
+            preview_delay_ms=self.preview_delay_ms,
+            preview_reset_delay_ms=self.preview_reset_delay_ms,
+            preview_animation_duration_ms=self.preview_animation_duration_ms,
+            thumbnail_thread=self.thumbnail_thread,
+        )
+        return menu
+
+
     def rebuild_screen_menus(self) -> None:
         """
         建立單螢幕選單與各螢幕子選單
         """
 
-        self.media_menu.reset_preview()
+        self.media_menu.controller.reset_preview()
         self.menu.removeAction(self.media_menu.menuAction())
 
         for menu in self.screen_menus.values():
             self.menu.removeAction(menu.menuAction())
             menu.close()
-            menu.reset_preview()
+            menu.controller.reset_preview()
             menu.deleteLater()
 
         self.screen_menus.clear()
@@ -1556,18 +1596,7 @@ class Tray:
 
             for screen_id in self.wallpapers:
 
-                menu = MediaPreviewMenu(
-                    "",
-                    self.menu,
-                    media_dir=MEDIA_DIR,
-                    thumbnail_dir=THUMBNAIL_DIR,
-                    loading_image_path=LOADING_IMAGE_PATH,
-                    preview_size=self.preview_size,
-                    preview_delay_ms=self.preview_delay_ms,
-                    preview_reset_delay_ms=self.preview_reset_delay_ms,
-                    preview_animation_duration_ms=self.preview_animation_duration_ms,
-                    thumbnail_thread=self.thumbnail_thread
-                )
+                menu = self.create_media_menu("", self.menu)
 
                 menu.aboutToShow.connect(
                     lambda s=screen_id, m=menu: self.refresh_screen_menu(s, m)
@@ -1741,14 +1770,6 @@ class Tray:
         建立指定螢幕的操作與媒體選單
         """
 
-        menu.reset_preview()
-
-        # clear() 只移除子選單入口, 子選單本體需另外釋放
-        for action in menu.actions():
-            submenu = action.menu()
-            if submenu is not None:
-                submenu.deleteLater()
-
         menu.clear()
 
         self.add_playback_actions(menu, screen_id)
@@ -1758,6 +1779,7 @@ class Tray:
             self.add_follow_menu(menu, screen_id)
 
         self.populate_media_menu(menu, screen_id, config_store.load())
+        menu.balance_columns()
 
 
     def add_scaling_menu(self, menu: QMenu, screen_id: str | None, config: dict) -> None:
@@ -1876,7 +1898,7 @@ class Tray:
                 target.apply_scaling(config)
 
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
         self.request_backgrounds()
 
@@ -1911,7 +1933,7 @@ class Tray:
 
 
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
 
         for target in self.wallpapers.values():
@@ -1971,7 +1993,7 @@ class Tray:
             if wallpaper.current_media == request.path:
                 wallpaper.apply_scaling(config)
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_display_config(config)
+            menu.controller.set_display_config(config)
 
 
     def add_follow_menu(self, menu: QMenu, screen_id: str) -> None:
@@ -2031,18 +2053,12 @@ class Tray:
             except OSError:
                 return
 
-        self.media_menu.reset_preview()
-
-        for action in self.media_menu.actions():
-            submenu = action.menu()
-            if submenu is not None:
-                submenu.deleteLater()
-
         self.media_menu.clear()
 
         screen_id = next(iter(self.wallpapers)) if len(self.wallpapers) == 1 else None
 
         self.populate_media_menu(self.media_menu, screen_id, config)
+        self.media_menu.balance_columns()
 
 
     def populate_media_menu(self, menu: MediaPreviewMenu, screen_id: str | None, config: dict) -> None:
@@ -2053,13 +2069,37 @@ class Tray:
         self.add_scaling_menu(menu, screen_id, config)
         menu.addSeparator()
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
-        menu.target_screen = wallpaper.target_screen if wallpaper is not None else None
+        menu.controller.target_screen = wallpaper.target_screen if wallpaper is not None else None
 
-        menu.set_display_config(config)
-        recent = config["recentVideo"][:config["recentDisplayCount"]]
+        menu.controller.set_display_config(config)
+        recent = [MEDIA_DIR / path for path in config["recentVideo"][:config["recentDisplayCount"]]]
+
+        # 每欄最多占半個螢幕, 預留勾選欄與選單邊距
+        parent = menu.parentWidget()
+        screen = parent.screen() if isinstance(parent, QMenu) and parent.isVisible() else menu.screen()
+        available_width = screen.availableGeometry().width()
+        metrics = menu.fontMetrics()
+        name_width = max(1, available_width // 2 - 64)
+
+        def media_label(path: Path) -> str:
+
+            name = shorten_media_name(path.name)
+            return metrics.elidedText(name, Qt.TextElideMode.ElideMiddle, name_width)
+
+        def update_action(action: QAction, path: Path | None) -> None:
+
+            # 末頁不足一頁時保留空白列, 清除上一頁的路徑與勾選
+            action.setText(media_label(path).replace("&", "&&") if path else " ")
+            action.setToolTip(path.name if path else "")
+            action.setData(str(path) if path else None)
+            action.setChecked(bool(
+                wallpaper and path and path == wallpaper.current_media and
+                screen_id not in self.follow_controller.graph.sources
+            ))
+            action.setEnabled(wallpaper is not None and path is not None and path.is_file())
 
         for media_path in recent:
-            self.add_media_menu_action(MEDIA_DIR / media_path, screen_id, menu)
+            update_action(self.add_media_menu_action(menu, screen_id), media_path)
 
         if recent:
             clear_action = QAction(tr("clear_recent_videos"), menu)
@@ -2076,8 +2116,39 @@ class Tray:
 
             return
 
-        for media_path in media_files:
-            self.add_media_menu_action(media_path, screen_id, menu)
+        page_size = min(config["mediaPageSize"], len(media_files))
+        rows = [self.add_media_menu_action(menu, screen_id) for _ in range(page_size)]
+
+        # 先用最寬的檔名量出含勾選欄與邊距的項目寬度
+        widest = max(map(media_label, media_files), key=metrics.horizontalAdvance)
+        rows[0].setText(widest.replace("&", "&&"))
+        if len(media_files) > page_size or (page_size > 1 and menu.sizeHint().width() > available_width):
+            menu.add_page_controls(rows, available_width, tr("previous_page"), tr("next_page"))
+            page_size = len(rows)
+
+        # 鍵盤定位只使用當頁的桌布列, 不包含上方的最近紀錄
+        menu.media_rows = tuple(rows)
+
+        def show_page(page: int) -> None:
+
+            for index, action in enumerate(rows, page * page_size):
+                path = media_files[index] if index < len(media_files) else None
+                update_action(action, path)
+
+        if len(media_files) == page_size:
+            show_page(0)
+            return
+
+        page = 0
+        for path in recent:
+            try:
+                page = media_files.index(path) // page_size
+                break
+            except ValueError:
+                continue
+
+        page_count = (len(media_files) + page_size - 1) // page_size
+        menu.set_pages(page, page_count, show_page)
 
 
     def clear_recent_media(self) -> None:
@@ -2091,38 +2162,16 @@ class Tray:
         logger.info("清除最近播放清單")
 
 
-    def add_media_menu_action(
-        self,
-        media_path: Path,
-        screen_id: str | None,
-        menu: MediaPreviewMenu
-    ) -> None:
+    def add_media_menu_action(self, menu: MediaPreviewMenu, screen_id: str | None) -> QAction:
         """
-        新增媒體選單項目
+        翻頁時重用同一列, 點選時才讀取該列的路徑
         """
 
-        menu.setToolTipsVisible(True)
-
-        wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
-
-        name = media_path.name
-        action = QAction(shorten_media_name(name).replace("&", "&&"), menu)
-        action.setToolTip(name)
-        action.setData(str(media_path))
-
-        action.triggered.connect(
-            lambda checked=False, v=media_path, s=screen_id: self.play_from_menu(v, s)
-        )
-
+        action = QAction(menu)
         action.setCheckable(True)
-        action.setChecked(bool(
-            wallpaper and media_path == wallpaper.current_media and
-            screen_id not in self.follow_controller.graph.sources
-        ))
-
-        action.setEnabled(wallpaper is not None and media_path.is_file())
-
+        action.triggered.connect(lambda: self.play_from_menu(Path(action.data()), screen_id))
         menu.addAction(action)
+        return action
 
 
     def set_language(self, language_code: str) -> None:
@@ -2479,7 +2528,57 @@ class Tray:
 
         self.preview_size = preview_size
         for menu in (self.media_menu, *self.screen_menus.values()):
-            menu.set_preview_size(preview_size)
+            menu.controller.set_preview_size(preview_size)
+
+
+    def update_media_page_size(self, size: int | None = None) -> None:
+        """
+        保存每頁顯示筆數與更新勾選
+        """
+
+        if self.is_exiting:
+            return
+
+        try:
+            config = config_store.load(for_update=size is not None)
+
+        except OSError:
+            pass
+
+        else:
+            self.media_page_size = config["mediaPageSize"]
+            if size is not None and size != self.media_page_size:
+                config["mediaPageSize"] = size
+                if config_store.save(config):
+                    self.media_page_size = size
+
+        for value, action in self.media_page_size_actions.items():
+            action.setChecked(value == self.media_page_size)
+
+
+    def update_recent_display_count(self, count: int | None = None) -> None:
+        """
+        保存最近記錄顯示筆數
+        """
+
+        if self.is_exiting:
+            return
+
+        try:
+            config = config_store.load(for_update=True)
+
+        except OSError:
+            pass
+
+        else:
+            self.recent_display_count = config["recentDisplayCount"]
+            if count is not None and count != self.recent_display_count:
+                config["recentDisplayCount"] = count
+                if config_store.save(config):
+                    self.recent_display_count = count
+
+        for value, action in self.recent_display_actions.items():
+            action.setChecked(value == self.recent_display_count)
 
 
     def toggle_startup(self, checked: bool) -> None:
@@ -2521,9 +2620,9 @@ class Tray:
         self.image_cache_clear_thread.wait()
 
         for menu in self.screen_menus.values():
-            menu.reset_preview()
+            menu.controller.reset_preview()
 
-        self.media_menu.reset_preview()
+        self.media_menu.controller.reset_preview()
         wallpapers = tuple(self.wallpapers.items())
         self.wallpapers.clear()
 

@@ -91,6 +91,8 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""BBVideoWallpaper"" /F
 Type: files; Name: "{app}\install-language.ini"
 
 [InstallDelete]
+Type: files; Name: "{app}\libvlc.dll"
+Type: files; Name: "{app}\_internal\libvlc.dylib"
 Type: files; Name: "{app}\_internal\PySide6\translations\*.qm"
 
 Type: files; Name: "{app}\VLC\plugins\access\libaccess_mms_plugin.dll"
@@ -140,6 +142,6 @@ Type: files; Name: "{autodesktop}\{#MyAppNameKO}.lnk"
 Name: "{autoprograms}\{cm:ShortcutName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{cm:ShortcutName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
-;[Run]
-;Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
