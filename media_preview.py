@@ -1,5 +1,5 @@
 """
-桌布選單的懸停預覽, 縮圖顯示與視窗定位
+桌布選單的滑鼠與鍵盤預覽, 縮圖顯示與視窗定位
 媒體目錄, 縮圖目錄與載入圖片由呼叫端提供
 """
 
@@ -7,12 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QLabel, QMenu, QProxyStyle, QToolButton, QToolTip, QWidget, QWidgetAction,
+    QHBoxLayout, QLabel, QMenu, QProxyStyle, QToolButton, QToolTip, QWidget, QWidgetAction,
 )
 from PySide6.QtCore import (
     QEasingCurve, QEvent, QMetaObject, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot,
 )
-from PySide6.QtGui import QAction, QColor, QCursor, QImage, QPainter, QPixmap, QScreen, QWheelEvent
+from PySide6.QtGui import QAction, QColor, QCursor, QImage, QKeyEvent, QPainter, QPixmap, QScreen, QWheelEvent
 
 from config import get_scaling_mode
 from display_painting import fit_image_rect
@@ -22,7 +22,7 @@ from windows_integration import screen_pixel_size
 
 class MediaPreviewController(QObject):
     """
-    同一桌布選單的所有分頁共用預覽視窗與懸停狀態
+    同一桌布選單的所有分頁共用預覽視窗與預覽狀態
     """
 
     def __init__(
@@ -60,7 +60,7 @@ class MediaPreviewController(QObject):
 
         self.loading_image_path = loading_image_path
         self.preview_mode = False
-        self.preview_menu: QMenu | None = None
+        self.preview_menu: MediaPreviewMenu | None = None
         self.preview_action: QAction | None = None
         self.preview_requests: tuple[ThumbnailRequest, ...] = ()
         self.displayed_request: ThumbnailRequest | None = None
@@ -115,9 +115,9 @@ class MediaPreviewController(QObject):
         self.preview_pixmap = self.loading_pixmap
 
 
-    def hover(self, menu: QMenu, action: QAction, *, refresh: bool = False) -> None:
+    def hover(self, menu: "MediaPreviewMenu", action: QAction, *, refresh: bool = False) -> None:
         """
-        首次移入媒體項目時延遲顯示預覽, 已在預覽模式時立即切換
+        首次選取媒體項目時延遲顯示預覽, 已在預覽模式時立即切換
         """
 
         if self.preview_size == 0:
@@ -204,24 +204,23 @@ class MediaPreviewController(QObject):
 
     def show_preview(self) -> None:
         """
-        確認游標仍在目前項目, 依目標螢幕設定請求縮圖並顯示預覽
+        確認目前預覽項目, 依目標螢幕設定請求縮圖並顯示預覽
         """
 
         menu = self.preview_menu
         action = self.preview_action
-        cursor = QCursor.pos()
 
         if (
             self.preview_size == 0 or
             menu is None or
             not menu.isVisible() or
             action is None or
-            menu.actionAt(menu.mapFromGlobal(cursor)) != action
+            menu.current_preview_action() != action
         ):
             return
 
         path = Path(action.data())
-        screen = QApplication.screenAt(cursor) or menu.screen()
+        screen = menu.screen()
         target_screen = self.target_screen or screen
         self._watch_preview_screen(target_screen)
         mode, background = self._display_options(path, target_screen)
@@ -362,12 +361,24 @@ class MediaPreviewController(QObject):
 
 class _MediaMenuStyle(QProxyStyle):
 
-    column_margin = 0
+    column_margin: int | None = None
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None) -> int:
+
+        # 部分 Windows 樣式允許選取停用項目, 讓方向鍵略過末頁空白列
+        if hint == self.StyleHint.SH_Menu_AllowActiveAndDisabled:
+            return 0
+
+        return super().styleHint(hint, option, widget, returnData)
+
 
     def pixelMetric(self, metric, option=None, widget=None) -> int:
 
         # QMenu 計算換欄高度時會傳入 option, 定位選單時仍使用原本的螢幕邊距
-        if metric == self.PixelMetric.PM_MenuDesktopFrameWidth and option is not None:
+        if (
+            metric == self.PixelMetric.PM_MenuDesktopFrameWidth and
+            option is not None and self.column_margin is not None
+        ):
             return self.column_margin
 
         return super().pixelMetric(metric, option, widget)
@@ -375,24 +386,35 @@ class _MediaMenuStyle(QProxyStyle):
 
 class MediaPreviewMenu(QMenu):
     """
-    在同一個選單內翻頁, 將懸停項目交給預覽控制器
+    在同一個選單內翻頁, 將滑鼠或鍵盤選取的項目交給預覽控制器
     """
 
     controller: MediaPreviewController
-    _column_style: _MediaMenuStyle | None = None
+    media_rows: tuple[QAction, ...] = ()
+    _keyboard_cursor: QPoint | None = None
     _show_page: Callable[[int], None] | None = None
     _page_bar: QWidget | None = None
     _turning_page = False
 
+    def __init__(self, title: str = "", parent: QWidget | None = None) -> None:
+
+        super().__init__(title, parent)
+        self._column_style = _MediaMenuStyle(self.style().name())
+        self._column_style.setParent(self)
+        self.setStyle(self._column_style)
+        self.hovered.connect(self._keyboard_hover)
+
+
     def clear(self) -> None:
 
         self.controller.reset_preview()
+        self.media_rows = ()
+        self._keyboard_cursor = None
         self._show_page = None
         self._page_bar = None
 
-        if self.style() is self._column_style:
-            self.setStyle(None)  # type: ignore[arg-type]
-            self.setSeparatorsCollapsible(True)
+        self._column_style.column_margin = None
+        self.setSeparatorsCollapsible(True)
 
         # clear() 只移除子選單入口, 子選單本體需另外釋放
         for action in self.actions():
@@ -438,10 +460,6 @@ class MediaPreviewMenu(QMenu):
             end = start
 
         columns.append((end, remaining))
-
-        if self._column_style is None:
-            self._column_style = _MediaMenuStyle(self.style().name())
-            self._column_style.setParent(self)
 
         screen_height = self.screen().availableGeometry().height()
         tallest = max(height for _, height in columns)
@@ -494,6 +512,8 @@ class MediaPreviewMenu(QMenu):
 
         controls = QWidgetAction(self)
         controls.setDefaultWidget(bar)
+        controls.setSeparator(True)  # 方向鍵跳過按鈕列, 按鈕仍可點擊
+        self.setSeparatorsCollapsible(False)
         self.addSeparator()
         self.addAction(controls)
 
@@ -518,11 +538,12 @@ class MediaPreviewMenu(QMenu):
         self._turn_page(0)
 
 
-    def _turn_page(self, step: int) -> None:
+    def _turn_page(self, step: int, *, keyboard: bool = False) -> None:
 
         if self._show_page is None:
             return
 
+        current = self.activeAction() if keyboard else None
         self._page = (self._page + step) % self._page_count
         self._page_label.setText(f"{self._page + 1} / {self._page_count}")
         self._turning_page = self.isVisible() and step != 0
@@ -534,7 +555,58 @@ class MediaPreviewMenu(QMenu):
         if self.isVisible():
             self.update()
             QToolTip.hideText()
-            self._update_hover(self.mapFromGlobal(QCursor.pos()), refresh=True)
+            if not keyboard:
+                self._resume_mouse()
+            elif current is None or current not in self.media_rows:
+                self._select_media_row(last=False)
+            elif not current.isEnabled():
+                self._select_media_row(last=True)
+            else:
+                # 翻頁會重用同一個 QAction, 仍須刷新它對應的新檔案
+                self.controller.hover(self, current, refresh=True)
+
+
+    def _select_media_row(self, *, last: bool) -> None:
+
+        rows = reversed(self.media_rows) if last else self.media_rows
+        action = next((row for row in rows if row.isEnabled()), None)
+        self.setActiveAction(action)  # type: ignore[arg-type]
+        if action is None:
+            self.controller.leave(self)
+
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+
+        key = event.key()
+        if key not in (
+            Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Tab, Qt.Key.Key_Backtab,
+            Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown,
+        ):
+            super().keyPressEvent(event)
+            return
+
+        self._keyboard_cursor = QCursor.pos()
+        QToolTip.hideText()
+
+        if key in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown) and self._show_page is not None:
+            self._turn_page(-1 if key == Qt.Key.Key_PageUp else 1, keyboard=True)
+            event.accept()
+        elif key in (Qt.Key.Key_Home, Qt.Key.Key_End) and self.media_rows:
+            self._select_media_row(last=key == Qt.Key.Key_End)
+            event.accept()
+        else:
+            current = self.activeAction()
+            super().keyPressEvent(event)
+            # 跨欄時若落在末頁空白列或翻頁按鈕, 保留原本的桌布
+            if self.isVisible() and self.activeAction() is None and current is not None and current.data() is not None:
+                self.setActiveAction(current)
+
+
+    def _keyboard_hover(self, action: QAction) -> None:
+
+        # 從父選單用方向鍵進入時, 第一筆由 Qt 自動選取
+        if self._keyboard_cursor is not None and action is self.activeAction():
+            self._update_hover(action)
 
 
     def actionEvent(self, event) -> None:
@@ -549,6 +621,7 @@ class MediaPreviewMenu(QMenu):
 
         if watched is self._page_bar:
             if event.type() == QEvent.Type.Enter:
+                self._keyboard_cursor = None
                 self.setActiveAction(None)  # type: ignore[arg-type]
                 self.controller.leave(self)
             # 點擊頁碼或按鈕間的空白處時不觸發選單項目
@@ -563,19 +636,22 @@ class MediaPreviewMenu(QMenu):
 
         if self._show_page is None:
             super().wheelEvent(event)
-            return
+        else:
+            # 高精度滾輪可能分多次送出一格的轉動量
+            self._wheel_delta += event.angleDelta().y()
+            steps = int(self._wheel_delta / 120)
+            if steps:
+                self._wheel_delta -= steps * 120
+                self._turn_page(-steps)
+            event.accept()
 
-        # 高精度滾輪可能分多次送出一格的轉動量
-        self._wheel_delta += event.angleDelta().y()
-        steps = int(self._wheel_delta / 120)
-        if steps:
-            self._wheel_delta -= steps * 120
-            self._turn_page(-steps)
-        event.accept()
+        if self._keyboard_cursor is not None:
+            self._resume_mouse()
 
 
     def showEvent(self, event) -> None:
 
+        self._keyboard_cursor = QCursor.pos()
         super().showEvent(event)
         parent = self.parentWidget()
         if self.columnCount() <= 1 or not isinstance(parent, QMenu) or not parent.isVisible():
@@ -605,6 +681,7 @@ class MediaPreviewMenu(QMenu):
             action = self.actionAt(event.pos())
             # 空提示會回退到項目文字, 因此直接略過未截斷項目的提示事件
             if (
+                self._keyboard_cursor is not None or
                 action is None or
                 action.data() is None or
                 action.text() == action.toolTip().replace("&", "&&")
@@ -617,15 +694,32 @@ class MediaPreviewMenu(QMenu):
 
     def mouseMoveEvent(self, event) -> None:
 
+        # 忽略游標未移動時由視窗顯示引發的滑鼠事件
+        if self._keyboard_cursor == event.globalPosition().toPoint():
+            return
+
+        self._keyboard_cursor = None
         super().mouseMoveEvent(event)
-        self._update_hover(event.position().toPoint())
+        self._update_hover(self.actionAt(event.position().toPoint()))
 
 
-    def _update_hover(self, position: QPoint, *, refresh: bool = False) -> None:
+    def current_preview_action(self) -> QAction | None:
 
-        action = self.actionAt(position)
+        if self._keyboard_cursor is not None:
+            return self.activeAction()
+        return self.actionAt(self.mapFromGlobal(QCursor.pos()))
+
+
+    def _resume_mouse(self) -> None:
+
+        self._keyboard_cursor = None
+        self._update_hover(self.current_preview_action(), refresh=True)
+
+
+    def _update_hover(self, action: QAction | None, *, refresh: bool = False) -> None:
+
         if action is None or not action.isEnabled() or action.data() is None:
-            if action is not None and not action.isEnabled() and self.activeAction() is action:
+            if refresh or (action is not None and not action.isEnabled() and self.activeAction() is action):
                 self.setActiveAction(None)  # type: ignore[arg-type]
             self.controller.leave(self)
         else:
@@ -642,5 +736,6 @@ class MediaPreviewMenu(QMenu):
 
     def hideEvent(self, event) -> None:
 
+        self._keyboard_cursor = None
         self.controller.reset_preview()
         super().hideEvent(event)

@@ -2125,6 +2125,9 @@ class Tray:
             menu.add_page_controls(rows, available_width, tr("previous_page"), tr("next_page"))
             page_size = len(rows)
 
+        # 鍵盤定位只使用當頁的桌布列, 不包含上方的最近紀錄
+        menu.media_rows = tuple(rows)
+
         def show_page(page: int) -> None:
 
             for index, action in enumerate(rows, page * page_size):
