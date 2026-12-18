@@ -6,7 +6,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QToolButton, QToolTip, QWidget, QWidgetAction
+from PySide6.QtWidgets import (
+    QApplication, QHBoxLayout, QLabel, QMenu, QProxyStyle, QToolButton, QToolTip, QWidget, QWidgetAction,
+)
 from PySide6.QtCore import (
     QEasingCurve, QEvent, QMetaObject, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot,
 )
@@ -358,12 +360,26 @@ class MediaPreviewController(QObject):
         self.preview_mode = True
 
 
+class _MediaMenuStyle(QProxyStyle):
+
+    column_margin = 0
+
+    def pixelMetric(self, metric, option=None, widget=None) -> int:
+
+        # QMenu 計算換欄高度時會傳入 option, 定位選單時仍使用原本的螢幕邊距
+        if metric == self.PixelMetric.PM_MenuDesktopFrameWidth and option is not None:
+            return self.column_margin
+
+        return super().pixelMetric(metric, option, widget)
+
+
 class MediaPreviewMenu(QMenu):
     """
     在同一個選單內翻頁, 將懸停項目交給預覽控制器
     """
 
     controller: MediaPreviewController
+    _column_style: _MediaMenuStyle | None = None
     _show_page: Callable[[int], None] | None = None
     _page_bar: QWidget | None = None
     _turning_page = False
@@ -374,6 +390,10 @@ class MediaPreviewMenu(QMenu):
         self._show_page = None
         self._page_bar = None
 
+        if self.style() is self._column_style:
+            self.setStyle(None)  # type: ignore[arg-type]
+            self.setSeparatorsCollapsible(True)
+
         # clear() 只移除子選單入口, 子選單本體需另外釋放
         for action in self.actions():
             submenu = action.menu()
@@ -381,6 +401,69 @@ class MediaPreviewMenu(QMenu):
                 submenu.deleteLater()
 
         super().clear()
+
+
+    def balance_columns(self) -> None:
+        """
+        保留 Qt 排出的欄數, 依項目實際高度平均分欄
+        """
+
+        actions = self.actions()
+        rects = [self.actionGeometry(action) for action in actions]
+        starts = [i for i in range(1, len(rects)) if rects[i].x() != rects[i - 1].x()]
+        if not starts:
+            return
+
+        top = rects[0].top()
+        limit = max(rect.bottom() for rect in rects) + 1 - top
+        heights = [rect.height() for rect in rects]
+        remaining = sum(heights)
+        end = len(actions)
+        columns: list[tuple[int, int]] = []
+
+        # 從末欄往前補, 依序記錄各欄的結束索引與高度
+        while starts:
+            target = remaining / (len(starts) + 1)
+            start = starts.pop()
+            height = sum(heights[start:end])
+            while start > 0:
+                previous = heights[start - 1]
+                if height + previous > limit or height + previous / 2 >= target:
+                    break
+                start -= 1
+                height += previous
+
+            columns.append((end, height))
+            remaining -= height
+            end = start
+
+        columns.append((end, remaining))
+
+        if self._column_style is None:
+            self._column_style = _MediaMenuStyle(self.style().name())
+            self._column_style.setParent(self)
+
+        screen_height = self.screen().availableGeometry().height()
+        tallest = max(height for _, height in columns)
+        self._column_style.column_margin = (screen_height - tallest) // 2 - top
+        self.setStyle(self._column_style)
+
+        # 跳過末欄, 其餘欄若還能容納下一列, 補齊空間讓 Qt 在分界處換欄
+        capacity = screen_height - 2 * (top + self._column_style.column_margin)
+        for end, height in columns[1:]:
+            gap = capacity - height
+            if gap < heights[end]:
+                continue
+
+            self.setSeparatorsCollapsible(False)  # 避免空白處與相鄰的分隔線合併
+            spacer = QWidget()
+            spacer.setFixedSize(1, gap)
+            spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            action = QWidgetAction(self)
+            action.setDefaultWidget(spacer)
+            action.setSeparator(True)  # 方向鍵跳過空白處
+            action.setEnabled(False)
+            self.insertAction(actions[end], action)
 
 
     def add_page_controls(self, rows: list[QAction], available_width: int, previous_title: str, next_title: str) -> None:
@@ -489,6 +572,24 @@ class MediaPreviewMenu(QMenu):
             self._wheel_delta -= steps * 120
             self._turn_page(-steps)
         event.accept()
+
+
+    def showEvent(self, event) -> None:
+
+        super().showEvent(event)
+        parent = self.parentWidget()
+        if self.columnCount() <= 1 or not isinstance(parent, QMenu) or not parent.isVisible():
+            return
+
+        # Qt 會將多欄選單貼齊螢幕頂端, 改讓首列對齊父選單的入口
+        entry = parent.actionGeometry(self.menuAction())
+        if entry.isEmpty():
+            return
+
+        available = parent.screen().availableGeometry()
+        y = parent.mapToGlobal(entry.topLeft()).y() - self.actionGeometry(self.actions()[0]).top()
+        y = max(available.top(), min(y, available.bottom() - self.height() + 1))
+        self.move(self.x(), y)
 
 
     def event(self, event) -> bool:

@@ -1779,6 +1779,7 @@ class Tray:
             self.add_follow_menu(menu, screen_id)
 
         self.populate_media_menu(menu, screen_id, config_store.load())
+        menu.balance_columns()
 
 
     def add_scaling_menu(self, menu: QMenu, screen_id: str | None, config: dict) -> None:
@@ -2057,6 +2058,7 @@ class Tray:
         screen_id = next(iter(self.wallpapers)) if len(self.wallpapers) == 1 else None
 
         self.populate_media_menu(self.media_menu, screen_id, config)
+        self.media_menu.balance_columns()
 
 
     def populate_media_menu(self, menu: MediaPreviewMenu, screen_id: str | None, config: dict) -> None:
