@@ -1557,9 +1557,7 @@ class Tray:
 
         menu = MediaPreviewMenu(title, parent)
         menu.setMouseTracking(True)
-        if isinstance(parent, MediaPreviewMenu):
-            menu.controller = parent.controller
-            return menu
+        menu.setToolTipsVisible(True)
 
         menu.controller = MediaPreviewController(
             menu,
@@ -1771,14 +1769,6 @@ class Tray:
         """
         建立指定螢幕的操作與媒體選單
         """
-
-        menu.controller.reset_preview()
-
-        # clear() 只移除子選單入口, 子選單本體需另外釋放
-        for action in menu.actions():
-            submenu = action.menu()
-            if submenu is not None:
-                submenu.deleteLater()
 
         menu.clear()
 
@@ -2062,13 +2052,6 @@ class Tray:
             except OSError:
                 return
 
-        self.media_menu.controller.reset_preview()
-
-        for action in self.media_menu.actions():
-            submenu = action.menu()
-            if submenu is not None:
-                submenu.deleteLater()
-
         self.media_menu.clear()
 
         screen_id = next(iter(self.wallpapers)) if len(self.wallpapers) == 1 else None
@@ -2087,10 +2070,33 @@ class Tray:
         menu.controller.target_screen = wallpaper.target_screen if wallpaper is not None else None
 
         menu.controller.set_display_config(config)
-        recent = config["recentVideo"][:config["recentDisplayCount"]]
+        recent = [MEDIA_DIR / path for path in config["recentVideo"][:config["recentDisplayCount"]]]
+
+        # 每欄最多占半個螢幕, 預留勾選欄與選單邊距
+        screen = QApplication.screenAt(QCursor.pos()) or menu.screen()
+        available_width = screen.availableGeometry().width()
+        metrics = menu.fontMetrics()
+        name_width = max(1, available_width // 2 - 64)
+
+        def media_label(path: Path) -> str:
+
+            name = shorten_media_name(path.name)
+            return metrics.elidedText(name, Qt.TextElideMode.ElideMiddle, name_width)
+
+        def update_action(action: QAction, path: Path | None) -> None:
+
+            # 末頁不足一頁時保留空白列, 清除上一頁的路徑與勾選
+            action.setText(media_label(path).replace("&", "&&") if path else " ")
+            action.setToolTip(path.name if path else "")
+            action.setData(str(path) if path else None)
+            action.setChecked(bool(
+                wallpaper and path and path == wallpaper.current_media and
+                screen_id not in self.follow_controller.graph.sources
+            ))
+            action.setEnabled(wallpaper is not None and path is not None and path.is_file())
 
         for media_path in recent:
-            self.add_media_menu_action(MEDIA_DIR / media_path, screen_id, menu)
+            update_action(self.add_media_menu_action(menu, screen_id), media_path)
 
         if recent:
             clear_action = QAction(tr("clear_recent_videos"), menu)
@@ -2107,36 +2113,36 @@ class Tray:
 
             return
 
-        self.populate_media_page(menu, screen_id, media_files, config["mediaPageSize"])
+        page_size = min(config["mediaPageSize"], len(media_files))
+        rows = [self.add_media_menu_action(menu, screen_id) for _ in range(page_size)]
 
+        # 先用最寬的檔名量出含勾選欄與邊距的項目寬度
+        widest = max(map(media_label, media_files), key=metrics.horizontalAdvance)
+        rows[0].setText(widest.replace("&", "&&"))
+        if len(media_files) > page_size or (page_size > 1 and menu.sizeHint().width() > available_width):
+            menu.add_page_controls(rows, available_width, tr("previous_page"), tr("next_page"))
+            page_size = len(rows)
 
-    def populate_media_page(
-        self,
-        menu: MediaPreviewMenu,
-        screen_id: str | None,
-        media_files: list[Path],
-        page_size: int,
-        start: int = 0,
-    ) -> None:
-        """
-        加入本頁的桌布, 開啟更多時建立下一頁的項目
-        """
+        def show_page(page: int) -> None:
 
-        end = start + page_size
-        for media_path in media_files[start:end]:
-            self.add_media_menu_action(media_path, screen_id, menu)
+            for index, action in enumerate(rows, page * page_size):
+                path = media_files[index] if index < len(media_files) else None
+                update_action(action, path)
 
-        if end >= len(media_files):
+        if len(media_files) == page_size:
+            show_page(0)
             return
 
-        next_page = self.create_media_menu(tr("more_wallpapers"), menu)
-        next_page.aboutToShow.connect(
-            lambda: self.populate_media_page(next_page, screen_id, media_files, page_size, end),
-            Qt.ConnectionType.SingleShotConnection,
-        )
+        page = 0
+        for path in recent:
+            try:
+                page = media_files.index(path) // page_size
+                break
+            except ValueError:
+                continue
 
-        menu.addSeparator()
-        menu.addMenu(next_page)
+        page_count = (len(media_files) + page_size - 1) // page_size
+        menu.set_pages(page, page_count, show_page)
 
 
     def clear_recent_media(self) -> None:
@@ -2150,38 +2156,16 @@ class Tray:
         logger.info("清除最近播放清單")
 
 
-    def add_media_menu_action(
-        self,
-        media_path: Path,
-        screen_id: str | None,
-        menu: MediaPreviewMenu
-    ) -> None:
+    def add_media_menu_action(self, menu: MediaPreviewMenu, screen_id: str | None) -> QAction:
         """
-        新增媒體選單項目
+        翻頁時重用同一列, 點選時才讀取該列的路徑
         """
 
-        menu.setToolTipsVisible(True)
-
-        wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
-
-        name = media_path.name
-        action = QAction(shorten_media_name(name).replace("&", "&&"), menu)
-        action.setToolTip(name)
-        action.setData(str(media_path))
-
-        action.triggered.connect(
-            lambda checked=False, v=media_path, s=screen_id: self.play_from_menu(v, s)
-        )
-
+        action = QAction(menu)
         action.setCheckable(True)
-        action.setChecked(bool(
-            wallpaper and media_path == wallpaper.current_media and
-            screen_id not in self.follow_controller.graph.sources
-        ))
-
-        action.setEnabled(wallpaper is not None and media_path.is_file())
-
+        action.triggered.connect(lambda: self.play_from_menu(Path(action.data()), screen_id))
         menu.addAction(action)
+        return action
 
 
     def set_language(self, language_code: str) -> None:

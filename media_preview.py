@@ -3,13 +3,14 @@
 媒體目錄, 縮圖目錄與載入圖片由呼叫端提供
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QToolTip
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QToolButton, QToolTip, QWidget, QWidgetAction
 from PySide6.QtCore import (
     QEasingCurve, QEvent, QMetaObject, QObject, QPoint, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Slot,
 )
-from PySide6.QtGui import QAction, QColor, QCursor, QImage, QPainter, QPixmap, QScreen
+from PySide6.QtGui import QAction, QColor, QCursor, QImage, QPainter, QPixmap, QScreen, QWheelEvent
 
 from config import get_scaling_mode
 from display_painting import fit_image_rect
@@ -44,7 +45,7 @@ class MediaPreviewController(QObject):
         self.media_dir = media_dir
         self.display_config: dict = {}
 
-        # 預覽視窗不指定父視窗, 避免 Windows 顯示預覽時將第一頁帶到前方
+        # 預覽視窗不指定父視窗, 避免 Windows 顯示預覽時將選單帶到前方
         self.preview = QLabel(None, Qt.WindowType.ToolTip)
         self.destroyed.connect(self.preview.deleteLater)
         self.preview.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -112,7 +113,7 @@ class MediaPreviewController(QObject):
         self.preview_pixmap = self.loading_pixmap
 
 
-    def hover(self, menu: QMenu, action: QAction) -> None:
+    def hover(self, menu: QMenu, action: QAction, *, refresh: bool = False) -> None:
         """
         首次移入媒體項目時延遲顯示預覽, 已在預覽模式時立即切換
         """
@@ -122,7 +123,7 @@ class MediaPreviewController(QObject):
 
         self.reset_timer.stop()
 
-        if menu is self.preview_menu and action == self.preview_action:
+        if not refresh and menu is self.preview_menu and action == self.preview_action:
             return
 
         self.preview_menu = menu
@@ -136,9 +137,6 @@ class MediaPreviewController(QObject):
 
 
     def leave(self, menu: QMenu) -> None:
-        """
-        舊分頁的離開或隱藏事件可能晚於新分頁的懸停事件
-        """
 
         if menu is not self.preview_menu:
             return
@@ -362,12 +360,144 @@ class MediaPreviewController(QObject):
 
 class MediaPreviewMenu(QMenu):
     """
-    桌布選單分頁, 將懸停項目交給共用的預覽控制器
+    在同一個選單內翻頁, 將懸停項目交給預覽控制器
     """
 
     controller: MediaPreviewController
+    _show_page: Callable[[int], None] | None = None
+    _page_bar: QWidget | None = None
+    _turning_page = False
+
+    def clear(self) -> None:
+
+        self.controller.reset_preview()
+        self._show_page = None
+        self._page_bar = None
+
+        # clear() 只移除子選單入口, 子選單本體需另外釋放
+        for action in self.actions():
+            submenu = action.menu()
+            if submenu is not None:
+                submenu.deleteLater()
+
+        super().clear()
+
+
+    def add_page_controls(self, rows: list[QAction], available_width: int, previous_title: str, next_title: str) -> None:
+        """
+        加入翻頁按鈕, 欄數超出畫面時減少本次開啟的桌布列數
+        """
+
+        self._page_bar = bar = QWidget()
+        bar.installEventFilter(self)
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self._page_label = QLabel("1 / 1")
+        self._page_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        for step, arrow, title in (
+            (-1, Qt.ArrowType.LeftArrow, previous_title),
+            (1, Qt.ArrowType.RightArrow, next_title),
+        ):
+            button = QToolButton()
+            button.setAutoRaise(True)
+            button.setArrowType(arrow)
+            button.setAccessibleName(title)
+            button.setToolTip(title)
+            # 按鈕直接換頁, 不觸發會關閉選單的 QWidgetAction
+            button.clicked.connect(lambda checked=False, delta=step: self._turn_page(delta))
+            layout.addWidget(button)
+        layout.insertWidget(1, self._page_label, 1)
+        bar.setMinimumWidth(self.actionGeometry(rows[0]).width())
+
+        controls = QWidgetAction(self)
+        controls.setDefaultWidget(bar)
+        self.addSeparator()
+        self.addAction(controls)
+
+        if self.sizeHint().width() > available_width:
+            # 只保留畫面內的欄, 預留分隔線與翻頁按鈕的位置
+            margin = self.sizeHint().width() - self.actionGeometry(controls).right()
+            visible = sum(self.actionGeometry(row).right() + margin <= available_width for row in rows)
+            limit = max(1, visible - 2)
+            while len(rows) > limit:
+                row = rows.pop()
+                self.removeAction(row)
+                row.deleteLater()
+
+
+    def set_pages(self, page: int, count: int, show_page: Callable[[int], None]) -> None:
+
+        self._page = page
+        self._page_count = count
+        self._show_page = show_page
+        self._wheel_delta = 0
+        self._page_label.setMinimumWidth(self.fontMetrics().horizontalAdvance(f"{count} / {count}"))
+        self._turn_page(0)
+
+
+    def _turn_page(self, step: int) -> None:
+
+        if self._show_page is None:
+            return
+
+        self._page = (self._page + step) % self._page_count
+        self._page_label.setText(f"{self._page + 1} / {self._page_count}")
+        self._turning_page = self.isVisible() and step != 0
+        try:
+            self._show_page(self._page)
+        finally:
+            self._turning_page = False
+
+        if self.isVisible():
+            self.update()
+            QToolTip.hideText()
+            self._update_hover(self.mapFromGlobal(QCursor.pos()), refresh=True)
+
+
+    def actionEvent(self, event) -> None:
+
+        # 各頁共用相同的列與欄寬, 避免每改一個檔名就重排整份選單
+        if self._turning_page and event.type() == QEvent.Type.ActionChanged:
+            return
+        super().actionEvent(event)
+
+
+    def eventFilter(self, watched, event) -> bool:
+
+        if watched is self._page_bar:
+            if event.type() == QEvent.Type.Enter:
+                self.setActiveAction(None)  # type: ignore[arg-type]
+                self.controller.leave(self)
+            # 點擊頁碼或按鈕間的空白處時不觸發選單項目
+            elif event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+                event.accept()
+                return True
+
+        return super().eventFilter(watched, event)
+
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+
+        if self._show_page is None:
+            super().wheelEvent(event)
+            return
+
+        # 高精度滾輪可能分多次送出一格的轉動量
+        self._wheel_delta += event.angleDelta().y()
+        steps = int(self._wheel_delta / 120)
+        if steps:
+            self._wheel_delta -= steps * 120
+            self._turn_page(-steps)
+        event.accept()
+
 
     def event(self, event) -> bool:
+
+        if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            # 部分 Windows 樣式會在按下滑鼠時反白停用的空白列
+            action = self.actionAt(event.position().toPoint())
+            if action is not None and not action.isEnabled() and not action.text().strip():
+                return True
 
         if event.type() == QEvent.Type.ToolTip:
 
@@ -387,12 +517,20 @@ class MediaPreviewMenu(QMenu):
     def mouseMoveEvent(self, event) -> None:
 
         super().mouseMoveEvent(event)
+        self._update_hover(event.position().toPoint())
 
-        action = self.actionAt(event.position().toPoint())
+
+    def _update_hover(self, position: QPoint, *, refresh: bool = False) -> None:
+
+        action = self.actionAt(position)
         if action is None or not action.isEnabled() or action.data() is None:
+            if action is not None and not action.isEnabled() and self.activeAction() is action:
+                self.setActiveAction(None)  # type: ignore[arg-type]
             self.controller.leave(self)
         else:
-            self.controller.hover(self, action)
+            if refresh:
+                self.setActiveAction(action)
+            self.controller.hover(self, action, refresh=refresh)
 
 
     def leaveEvent(self, event) -> None:
@@ -403,9 +541,5 @@ class MediaPreviewMenu(QMenu):
 
     def hideEvent(self, event) -> None:
 
-        if self.controller.parent() is self:
-            self.controller.reset_preview()
-        else:
-            self.controller.leave(self)
-
+        self.controller.reset_preview()
         super().hideEvent(event)
