@@ -33,6 +33,8 @@ class GroupWallpaper(PlaybackTarget, Protocol):
 
     def seek_time(self, position: int) -> bool: ...
 
+    def rewind_video(self) -> None: ...
+
 
 class AutoPauseHandler(Protocol):
 
@@ -115,6 +117,7 @@ class _Selection:
     path: Path | None
     state: PlaybackState
     reload_media: bool = False
+    from_start: bool = False
 
 
 class ScreenGroupController:
@@ -180,6 +183,8 @@ class ScreenGroupController:
                 config = self.config_store.load()
             wallpaper.set_play_media(selection.path, config, state=selection.state)
         else:
+            if selection.from_start:
+                wallpaper.rewind_video()
             wallpaper.apply_playback_state(selection.state, force=force)
 
         self._pending.pop(screen_id, None)
@@ -378,11 +383,13 @@ class ScreenGroupController:
         return selected
 
 
-    def command(self, command: PlaybackCommand, screen_id: str | None = None) -> None:
+    def command(self, command: PlaybackCommand, screen_id: str | None = None, *, from_start: bool = False) -> None:
         """
         套用手動播放要求, 全部暫停時略過圖片與已停止的影片
         """
 
+        from_start = command == "play" and from_start
+        restarted_groups: list[str] = []
         for group in self.online_groups():
             if screen_id is not None and screen_id not in group:
                 continue
@@ -398,10 +405,14 @@ class ScreenGroupController:
                 continue
 
             for member in group:
-                if command == "stop":
+                if command == "stop" or from_start:
                     self._joining.pop(member, None)
                 pending = self._pending.get(member)
-                selection = _Selection(current.path, PlaybackState(command), bool(pending and pending.reload_media))
+                selection = _Selection(
+                    current.path, PlaybackState(command),
+                    reload_media=bool(pending and pending.reload_media),
+                    from_start=from_start or bool(pending and pending.from_start and command != "stop"),
+                )
                 try:
                     self._apply(self.wallpapers[member], selection, force=command != "pause")
                 except Exception:
@@ -410,10 +421,17 @@ class ScreenGroupController:
 
             for member in self.groups.members(group[0]):
                 self.config_store.media.playback_states[member] = command
-            self._refresh(group[0])
+            if from_start:
+                restarted_groups.append(group[0])
+            else:
+                self._refresh(group[0])
+
+        # 先送完所有歸零要求再偵測遮蔽, 避免立即用 VLC 尚未更新的舊進度校正
+        for member in restarted_groups:
+            self._update_auto_pause(self._online_members(member))
 
         self.config_store.media.save()
-        logger.info("手動播放狀態 - %s - %s", screen_id or "全部", command)
+        logger.info("手動播放狀態 - %s - %s", screen_id or "全部", "從頭播放" if from_start else command)
 
 
     def on_ready(self, wallpaper: GroupWallpaper, *, reattached: bool = False) -> None:

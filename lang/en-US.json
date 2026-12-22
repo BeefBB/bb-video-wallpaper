@@ -7,6 +7,7 @@
   "all_pause": "Pause All",
   "stop": "Stop",
   "all_stop": "Stop All",
+  "all_play_from_start": "Play All from Start",
   "exit": "Exit",
   "monitor": "Monitor",
   "monitor_primary": "Primary",

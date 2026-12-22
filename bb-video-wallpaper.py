@@ -696,6 +696,19 @@ class Wallpaper(QWidget):
         return self.instance_video.set_time(position)
 
 
+    def rewind_video(self) -> None:
+        """
+        播放前歸零, 載入中也要覆蓋重掛時保留的舊進度
+        """
+
+        if self.is_image() or self.play_state == "stop":
+            return
+
+        if not self.instance_video.set_time(0):
+            # 無法定位時只停止這個輸出, 讓接下來的播放從頭開始
+            self._stop_media_output()
+
+
     def on_taskbar_created(self) -> None:
         """
         工作列重建後啟動, "全新的"重掛嘗試
@@ -1121,6 +1134,10 @@ class Tray:
         self.menu = menu = QMenu()
 
         self.playback_actions = self.add_playback_actions(menu)
+        self.play_all_from_start_action = menu.addAction(tr("all_play_from_start"))
+        self.play_all_from_start_action.triggered.connect(
+            lambda: self.group_controller.command("play", from_start=True)
+        )
         exit_action = QAction(tr("exit"), menu)
 
         menu.aboutToShow.connect(self.refresh_playback_actions)
@@ -1474,6 +1491,7 @@ class Tray:
 
         self.screen_menus.clear()
         self.screen_labels.clear()
+        self.play_all_from_start_action.setVisible(len(self.wallpapers) > 1)
 
         if len(self.wallpapers) == 1:
             self.menu.insertMenu(self.add_media_action, self.media_menu)

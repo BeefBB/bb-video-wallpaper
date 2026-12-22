@@ -102,7 +102,7 @@ def add_previews(
             action.setEnabled(label not in disabled)
 
     if multiple:
-        main_items = ("all_play", "all_pause", "all_stop", None, *screens)
+        main_items = ("all_play", "all_pause", "all_stop", "all_play_from_start", None, *screens)
     else:
         main_items = (("play", True), ("pause", False), ("stop", False), None, "select_video")
 
