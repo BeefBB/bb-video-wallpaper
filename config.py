@@ -14,7 +14,7 @@ from pathlib import Path
 from shutil import copyfileobj
 
 from playback import PlaybackCommand
-from screen_follow import FollowGraph, valid_screen_id
+from screen_groups import valid_screen_id
 from thumbnails import get_ray_mode
 
 
@@ -36,9 +36,8 @@ CONFIG_KEY_ORDER = (
     "screenWallpapers",
     "scalingMode",
     "backgroundColor",
-    # 螢幕跟隨
-    "screenFollows",
-    "followRestoreDelayMs",
+    # 螢幕群組
+    "screenGroups",
     "followSyncIntervalMs",
     "followSyncToleranceMs",
     # 播放
@@ -301,6 +300,9 @@ class ConfigStore:
             raw = {}
 
         config = raw.copy()
+        # 舊版的單向跟隨關係無法代表使用者同意雙向控制
+        config.pop("screenFollows", None)
+        config.pop("followRestoreDelayMs", None)
 
         # 開關選項, 使用布林值
         for key, default in CONFIG_DEFAULTS.items():
@@ -355,7 +357,6 @@ class ConfigStore:
             ("autoPauseCheckIntervalMs", 500, 100, 10000),
             ("followSyncIntervalMs", 60000, 1000, 600000),
             ("followSyncToleranceMs", 500, 0, 10000),
-            ("followRestoreDelayMs", 3000, 0, 60000),
         ):
             value = config.get(key, default)
             if type(value) is not int:
@@ -523,23 +524,20 @@ class ConfigStore:
 
             config[key] = normalized_entries
 
-        screen_follows = config.get("screenFollows", {})
-        follows = {}
-
-        if isinstance(screen_follows, dict):
-            for follower, source in screen_follows.items():
-                if isinstance(follower, str) and follower in CONFIG_KEYS:
-                    report("設定欄位 screenFollows.%s 應位於最外層, 已移除", follower)
-                else:
-                    follows[follower] = source
-
+        screen_groups = config.get("screenGroups", {})
+        groups = {}
+        if isinstance(screen_groups, dict):
+            for screen_id, group_id in screen_groups.items():
+                if (
+                    not valid_screen_id(screen_id) or screen_id in CONFIG_KEYS or
+                    not valid_screen_id(group_id)
+                ):
+                    report("設定欄位 screenGroups.%s 無效, 已移除", screen_id)
+                    continue
+                groups[screen_id] = group_id
         else:
-            report("設定欄位 screenFollows 必須是物件, 使用空物件")
-
-        config["screenFollows"] = FollowGraph.normalize(follows)
-        for follower in follows:
-            if follower not in config["screenFollows"]:
-                report("設定欄位 screenFollows.%s 無效或形成循環, 已移除", follower)
+            report("設定欄位 screenGroups 必須是物件, 使用空物件")
+        config["screenGroups"] = groups
 
         return config, issues
 
@@ -663,9 +661,9 @@ class MediaChanges:
     def __init__(self, store: ConfigStore) -> None:
 
         self.store = store
-        self.wallpapers: dict[str, str] = {}
+        self.wallpapers: dict[str, str | None] = {}
         self.playback_states: dict[str, PlaybackCommand] = {}
-        self.follows: dict[str, str | None] = {}
+        self.groups: dict[str, str | None] = {}
         self.recent: list[str] = []
         self.history_cleared = False
 
@@ -673,10 +671,10 @@ class MediaChanges:
     @property
     def pending(self) -> bool:
 
-        return bool(self.wallpapers or self.playback_states or self.follows or self.recent or self.history_cleared)
+        return bool(self.wallpapers or self.playback_states or self.groups or self.recent or self.history_cleared)
 
 
-    def set_wallpaper(self, screen_id: str, media_path: str) -> None:
+    def set_wallpaper(self, screen_id: str, media_path: str | None) -> None:
 
         if not valid_screen_id(screen_id):
             raise ValueError("無效的螢幕識別")
@@ -710,15 +708,15 @@ class MediaChanges:
                 return None
 
         updated = config.copy()
-        updated["screenWallpapers"] = config["screenWallpapers"] | self.wallpapers
         updated["screenPlaybackStates"] = config["screenPlaybackStates"] | self.playback_states
-        follows = config["screenFollows"].copy()
-        for follower, source in self.follows.items():
-            if source is None:
-                follows.pop(follower, None)
-            else:
-                follows[follower] = source
-        updated["screenFollows"] = follows
+        for key, changes in (("screenGroups", self.groups), ("screenWallpapers", self.wallpapers)):
+            entries = config[key].copy()
+            for screen_id, value in changes.items():
+                if value is None:
+                    entries.pop(screen_id, None)
+                else:
+                    entries[screen_id] = value
+            updated[key] = entries
 
         recent_keys = {Path(item) for item in self.recent}
         previous = [] if self.history_cleared else config["recentVideo"]
@@ -730,7 +728,7 @@ class MediaChanges:
 
         self.wallpapers.clear()
         self.playback_states.clear()
-        self.follows.clear()
+        self.groups.clear()
         self.recent.clear()
         self.history_cleared = False
         return updated

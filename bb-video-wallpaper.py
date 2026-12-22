@@ -22,8 +22,8 @@ import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
 from media_preview import MediaPreviewController, MediaPreviewMenu
-from playback import AutoPauseReason, PlaybackCommand, PlaybackState, update_auto_pause
-from screen_follow import AutoPauseHandler, FollowController
+from playback import AutoPauseReason, PlaybackState, update_auto_pause
+from screen_groups import AutoPauseHandler, ScreenGroupController, ScreenGroups
 from thumbnails import (
     SUPPORTED_VIDEO_EXTENSIONS,
     SUPPORTED_IMAGE_EXTENSIONS,
@@ -446,7 +446,7 @@ class Wallpaper(QWidget):
     reattach_finished = Signal()
 
 
-    def __init__(self, target_screen: QScreen | None = None) -> None:
+    def __init__(self, config: dict, target_screen: QScreen | None = None) -> None:
         """
         初始化指定螢幕的桌布, 失敗時釋放已建立的資源
         """
@@ -462,7 +462,7 @@ class Wallpaper(QWidget):
         self.desktop_events = None
 
         try:
-            self._initialize(target_screen)
+            self._initialize(config, target_screen)
 
         except Exception:
             self.shutdown()
@@ -470,7 +470,7 @@ class Wallpaper(QWidget):
             raise
 
 
-    def _initialize(self, target_screen: QScreen | None) -> None:
+    def _initialize(self, config: dict, target_screen: QScreen | None) -> None:
         """
         建立桌布資源
         """
@@ -496,8 +496,6 @@ class Wallpaper(QWidget):
 
         # 目前播放的媒體檔案
         self.current_media: Path | None = None
-        # 初始媒體檔案
-        initial_media: Path | None = None
 
         # 播放狀態: "play", "pause", "stop"
         self.play_state = "stop"
@@ -514,14 +512,10 @@ class Wallpaper(QWidget):
         # 螢幕亮滅
         self.screen_off = False
 
-        # 設定檔
-        config = config_store.load(for_update=True)
         # 自動暫停設定
         self.auto_pause_if_fullscreen = config["autoPauseIfFullscreen"]
         self.auto_pause_if_screen_off = config["autoPauseIfScreenOff"]
         self.auto_pause_if_on_battery = config["autoPauseIfOnBattery"]
-        # 每個螢幕的桌布設定, 螢幕ID -> 媒體路徑
-        screen_wallpapers = config["screenWallpapers"]
 
         # 建立視窗
         self.setWindowFlags(
@@ -537,20 +531,6 @@ class Wallpaper(QWidget):
         # 此螢幕ID(視窗定位後再取得(避免讀到預設位置的螢幕))
         self.screen_id = get_monitor_id(int(self.winId()))
 
-        # 此螢幕記憶中的桌布
-        saved_media = screen_wallpapers.get(self.screen_id)
-        if saved_media and (MEDIA_DIR / saved_media).is_file():
-            initial_media = MEDIA_DIR / saved_media
-        # 記憶中的桌布不存在, 使用最近使用的影片
-        if initial_media is None:
-            recent = config["recentVideo"]
-
-            if recent and (MEDIA_DIR / recent[0]).is_file():
-                initial_media = MEDIA_DIR / recent[0]
-        # 最近使用的影片不存在, 使用媒體清單的第一個
-        if initial_media is None:
-            initial_media = next(iter(get_media()), None)
-
         # 影片顯示物件
         self.instance_video = bb_video_display.Instance(hardware_decoding=config["hardwareDecoding"])
         self.instance_video.setParent(self)
@@ -560,29 +540,6 @@ class Wallpaper(QWidget):
 
         # 掛載到桌布
         self.attach_to_desktop()
-
-        # 載入初始桌布
-        if initial_media:
-
-            try:
-                self.set_play_media(initial_media, config)
-                state: PlaybackCommand = "play"
-                if config["restorePlaybackState"]:
-                    saved_states = config["screenPlaybackStates"] | config_store.media.playback_states
-                    state = saved_states.get(self.screen_id, "play")
-                self.playback_state = PlaybackState(state)
-                # 跟隨者等螢幕列舉完成, 再依來源或自己的紀錄開始輸出
-                if self.screen_id not in config["screenFollows"]:
-                    self.apply_playback_state()
-
-                if self.screen_id not in screen_wallpapers:
-                    config_store.media.set_wallpaper(self.screen_id, config_store.relative_media_path(initial_media))
-                    config_store.media.save(config)
-
-                logger.info("初始桌布 - %s", initial_media)
-
-            except Exception:
-                logger.exception("載入初始桌布時發生錯誤 - %s", initial_media)
 
         # 啟用全螢幕檢測用計時器
         self.fullscreen_detection_timer = QTimer(self)
@@ -641,7 +598,7 @@ class Wallpaper(QWidget):
 
     def apply_playback_state(self, state: PlaybackState | None = None, *, force: bool = False) -> None:
         """
-        統一套用手動, 自動暫停與跟隨要求的播放狀態
+        統一套用手動與自動暫停要求的播放狀態
         """
 
         if self.is_exiting:
@@ -693,43 +650,17 @@ class Wallpaper(QWidget):
         self.play_state = "stop"
 
 
-    def manual_play(self) -> None:
+    def clear_media(self) -> None:
         """
-        手動播放
-        """
-
-        if not self.current_media:
-            return
-
-        self.apply_playback_state(PlaybackState("play"), force=True)
-        config_store.media.playback_states[self.screen_id] = "play"
-        logger.info("手動 - 播放")
-
-
-    def manual_pause(self) -> None:
-        """
-        手動暫停
+        加入未選擇桌布的群組時, 移除先前的素材與背景
         """
 
-        if (
-            self.current_media and
-            self.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS and
-            self.play_state != "stop"
-        ):
-            self.apply_playback_state(PlaybackState("pause"))
-            config_store.media.playback_states[self.screen_id] = "pause"
-
-        logger.info("手動 - 暫停")
-
-
-    def manual_stop(self) -> None:
-        """
-        手動停止
-        """
-
-        self.apply_playback_state(PlaybackState("stop"), force=True)
-        config_store.media.playback_states[self.screen_id] = "stop"
-        logger.info("手動 - 停止")
+        self.apply_playback_state(PlaybackState(), force=True)
+        self.instance_image.close()
+        self.instance_video.close()
+        self.current_media = None
+        self.set_background_image(None)
+        self.media_changed.emit()
 
 
     def get_playback_time(self) -> int | None:
@@ -1144,6 +1075,7 @@ class Tray:
         self.wallpapers: dict[str, Wallpaper] = {}
         # 螢幕 ID -> MediaPreviewMenu
         self.screen_menus: dict[str, MediaPreviewMenu] = {}
+        self.screen_labels: dict[str, tuple[int, str]] = {}
 
         self.is_exiting = False
         self.restart_requested = False
@@ -1156,12 +1088,8 @@ class Tray:
 
         # 匯入媒體的背景執行緒
         self.import_thread: MediaImportThread | None = None
-        # 單螢幕自動套用的目標 ID, None 表示未指定單一目標
-        self.import_screen_id: str | None = None
-        # 匯入完成後是否自動套用到所有螢幕
-        self.import_applies_to_all = False
-        # 本次匯入不自動套用的螢幕 ID 集合, 停止桌布時加入該螢幕與跟隨者
-        self.import_stopped_screens: set[str] = set()
+        # 單檔匯入開始時可自動套用的螢幕, 包含同組離線成員
+        self.import_targets: set[str] = set()
 
         # 處理縮圖生成的背景執行緒
         self.thumbnail_thread = ThumbnailThread(MEDIA_DIR, THUMBNAIL_DIR)
@@ -1174,7 +1102,7 @@ class Tray:
         # 設定檔
         config = config_store.load()
         # 語言代碼, 字型大小, 縮圖預覽大小, 每頁與最近記錄顯示筆數, 首次顯示預覽的等待時間
-        # 離開選項後退出預覽模式的時間, 預覽動畫時間, 硬體解碼, 螢幕跟隨設定
+        # 離開選項後退出預覽模式的時間, 預覽動畫時間, 硬體解碼, 螢幕群組設定
         self.current_language_code = config["language"]
         self.font_size = config["fontSize"]
         self.preview_size = config["previewSize"]
@@ -1184,16 +1112,11 @@ class Tray:
         self.preview_reset_delay_ms = config["previewResetDelayMs"]
         self.preview_animation_duration_ms = config["previewAnimationDurationMs"]
         self.hardware_decoding = config["hardwareDecoding"]
-        self.saved_follows: dict[str, str] = config["screenFollows"]
-
-        # 螢幕跟隨控制器, 會在桌布建立後啟動, 以避免在桌布尚未就緒時就嘗試跟隨
-        self.follow_controller = FollowController(
-            self.wallpapers, config_store,
+        self.groups = ScreenGroups(config["screenGroups"])
+        self.group_controller = ScreenGroupController(
+            self.wallpapers, config_store, self.groups,
             sync_tolerance_ms=config["followSyncToleranceMs"],
         )
-
-        # 如果有已保存的螢幕跟隨設定, 在啟動時等待桌布建立完成後再啟動跟隨
-        self.waiting_for_screens = bool(self.saved_follows)
 
         self.menu = menu = QMenu()
 
@@ -1416,60 +1339,20 @@ class Tray:
             else None
         )
 
-        # 螢幕跟隨同步計時器
-        self.follow_sync_timer = QTimer(menu)
-        self.follow_sync_timer.timeout.connect(self.follow_controller.synchronize)
-        self.follow_sync_timer.start(config["followSyncIntervalMs"])
+        self.group_sync_timer = QTimer(menu)
+        self.group_sync_timer.timeout.connect(self.group_controller.synchronize)
+        self.group_sync_timer.start(config["followSyncIntervalMs"])
 
-        # 螢幕跟隨還原計時器, 避免螢幕列舉尚未穩定就嘗試還原跟隨關係
-        self.follow_restore_timer = QTimer(menu)
-        self.follow_restore_timer.setSingleShot(True)
-        self.follow_restore_timer.timeout.connect(self.initialize_screens)
-
-        # 新增螢幕, 移除螢幕
         self.app.screenAdded.connect(self.add_screen)
         self.app.screenRemoved.connect(self.remove_screen)
 
-        if self.waiting_for_screens:
-            # 等待螢幕列舉穩定後再建立桌布(單純等一小段時間)
-            self.follow_restore_timer.start(config["followRestoreDelayMs"])
-
-            self.rebuild_screen_menus()
-        else:
-            self.initialize_screens()
-
-        self.tray.show()
-
-
-    def initialize_screens(self) -> None:
-        """
-        列舉目前螢幕並還原已保存的跟隨關係
-        """
-
-        if self.is_exiting:
-            return
-
-        self.follow_restore_timer.stop()
-        self.waiting_for_screens = False
         for screen in self.app.screens():
             self.add_screen(screen, refresh=False)
 
-        self.follow_controller.restore(self.saved_follows)
-        self.saved_follows = {}
-
-        self._remember_default_playback()
+        self.group_controller.synchronize()
+        self.request_backgrounds()
         self.rebuild_screen_menus()
-
-
-    def _remember_default_playback(self, screen_id: str | None = None) -> None:
-
-        if self.restore_playback_action.isChecked():
-            return
-
-        for wallpaper in self.get_wallpapers(screen_id):
-            if wallpaper.play_state != "stop" and wallpaper.playback_state.requested_state == "play":
-                config_store.media.playback_states[wallpaper.screen_id] = "play"
-        config_store.media.save()
+        self.tray.show()
 
 
     def add_screen(self, screen: QScreen, *, refresh: bool = True) -> None:
@@ -1477,11 +1360,12 @@ class Tray:
         為新螢幕建立桌布
         """
 
-        if self.is_exiting or self.waiting_for_screens or any(w.target_screen is screen for w in self.wallpapers.values()):
+        if self.is_exiting or any(w.target_screen is screen for w in self.wallpapers.values()):
             return
 
         try:
-            wallpaper = Wallpaper(target_screen=screen)
+            config = config_store.load(for_update=True)
+            wallpaper = Wallpaper(config, target_screen=screen)
 
         except Exception:
             logger.exception("建立螢幕桌布失敗 - %s", screen.name())
@@ -1493,23 +1377,24 @@ class Tray:
             return
 
         self.wallpapers[wallpaper.screen_id] = wallpaper
-        wallpaper.auto_pause_handler = self.follow_controller.check_auto_pause
-        wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
-        wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
+        wallpaper.auto_pause_handler = self.group_controller.check_auto_pause
         wallpaper.reattach_finished.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         screen.logicalDotsPerInchChanged.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
 
-        for signal in (wallpaper.playback_started, wallpaper.reattach_finished):
-            signal.connect(
-                lambda w=wallpaper: self.follow_controller.on_ready(w),
-                Qt.ConnectionType.QueuedConnection
-            )
+        wallpaper.playback_started.connect(
+            lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection
+        )
+        wallpaper.reattach_finished.connect(
+            lambda: self.group_controller.on_ready(wallpaper, reattached=True), Qt.ConnectionType.QueuedConnection
+        )
+        self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup=not refresh)
+        wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
+        wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         wallpaper.show()
-        self.request_backgrounds()
 
         if refresh:
-            self.follow_controller.restore(self.follow_controller.graph.sources)
-            self._remember_default_playback(wallpaper.screen_id)
+            config_store.media.save()
+            self.request_backgrounds()
             self.rebuild_screen_menus()
 
 
@@ -1526,7 +1411,7 @@ class Tray:
                 continue
 
             del self.wallpapers[screen_id]
-            self.follow_controller.remove_screen(screen_id)
+            self.group_controller.remove_screen(screen_id)
             self.rebuild_screen_menus()
 
             try:
@@ -1588,6 +1473,7 @@ class Tray:
             menu.deleteLater()
 
         self.screen_menus.clear()
+        self.screen_labels.clear()
 
         if len(self.wallpapers) == 1:
             self.menu.insertMenu(self.add_media_action, self.media_menu)
@@ -1623,7 +1509,7 @@ class Tray:
 
         for number, (screen_id, menu) in enumerate(self.screen_menus.items(), start=1):
 
-            title = f'{tr("monitor")} {number}'
+            label = ""
 
             position = positions.get(screen_id)
             if position is not None:
@@ -1633,9 +1519,20 @@ class Tray:
                 if rank is not None:
                     label = tr("monitor_position_numbered").format(position=label, number=rank)
 
-                title += f" ({label})"
+            self.screen_labels[screen_id] = number, label
+            menu.setTitle(self.screen_title((screen_id,)))
 
-            menu.setTitle(title)
+
+    def screen_title(self, group: tuple[str, ...], *, positions: bool = True) -> str:
+        """
+        依相同順序列出編號和方位, 位置不完整時只列編號
+        """
+
+        numbers, labels = zip(*(self.screen_labels[member] for member in group))
+        title = tr("monitor") + " " + " ".join(map(str, numbers))
+        if positions and all(labels):
+            title += f" ({', '.join(labels)})"
+        return title
 
 
     def refresh_tooltip(self) -> None:
@@ -1672,8 +1569,6 @@ class Tray:
 
         multiple = screen_id is None and len(wallpapers) > 1
 
-        following = screen_id in self.follow_controller.graph.sources
-
         has_video = any(
             w.current_media and w.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS
             for w in wallpapers
@@ -1683,7 +1578,7 @@ class Tray:
         for action, state in actions:
             action.setText(tr(f"all_{state}" if multiple else state))
             action.setCheckable(not multiple)
-            action.setChecked(bool(not multiple and not following and wallpaper and wallpaper.play_state == state))
+            action.setChecked(bool(not multiple and wallpaper and wallpaper.play_state == state))
             action.setEnabled(bool(has_video if state == "pause" else wallpapers))
 
 
@@ -1704,46 +1599,25 @@ class Tray:
 
     def play(self, screen_id: str | None = None) -> None:
 
-        if screen_id is not None:
-            self.follow_controller.detach(screen_id)
-
-        for wallpaper in self.get_wallpapers(screen_id):
-            wallpaper.manual_play()
-
-        self.follow_controller.synchronize(screen_id, remember_playback=True)
+        self.group_controller.command("play", screen_id)
 
 
     def pause(self, screen_id: str | None = None) -> None:
-        """
-        對指定螢幕或全部螢幕套用手動暫停
-        """
 
-        if screen_id is not None:
-            self.follow_controller.detach(screen_id)
-
-        for wallpaper in self.get_wallpapers(screen_id):
-            wallpaper.manual_pause()
-
-        self.follow_controller.synchronize(screen_id, remember_playback=True)
+        self.group_controller.command("pause", screen_id)
 
 
     def stop(self, screen_id: str | None = None) -> None:
         """
-        停止指定螢幕與其跟隨者或全部螢幕, 並取消本次匯入對這些螢幕的自動套用
+        取消本次匯入對指定群組的自動套用, 包含正在等待重掛的結果
         """
 
-        if screen_id is not None:
-            self.import_stopped_screens.update(self.follow_controller.graph.subtree(screen_id))
-            self.follow_controller.detach(screen_id)
-
+        if screen_id is None:
+            self.import_targets.clear()
         else:
-            self.import_screen_id = None
-            self.import_applies_to_all = False
+            self.import_targets.difference_update(self.groups.members(screen_id))
 
-        for wallpaper in self.get_wallpapers(screen_id):
-            wallpaper.manual_stop()
-
-        self.follow_controller.synchronize(screen_id, remember_playback=True)
+        self.group_controller.command("stop", screen_id)
 
 
     def refresh_language_menu(self) -> None:
@@ -1776,7 +1650,7 @@ class Tray:
         menu.addSeparator()
 
         if len(self.wallpapers) > 1:
-            self.add_follow_menu(menu, screen_id)
+            self.add_group_menu(menu, screen_id)
 
         self.populate_media_menu(menu, screen_id, config_store.load())
         menu.balance_columns()
@@ -1996,27 +1870,55 @@ class Tray:
             menu.controller.set_display_config(config)
 
 
-    def add_follow_menu(self, menu: QMenu, screen_id: str) -> None:
+    def add_group_menu(self, menu: QMenu, screen_id: str) -> None:
         """
-        列出其他螢幕供選擇跟隨來源, 勾選目前來源並停用無法跟隨的項目
+        只列出在線成員, 自己是唯一在線成員時隱藏目前群組與退出按鈕
         """
 
-        follow_menu = menu.addMenu(tr("follow_monitor"))
-        sources = self.follow_controller.graph.sources
-        follow_menu.menuAction().setCheckable(True)
-        follow_menu.menuAction().setChecked(screen_id in sources)
+        group_menu = menu.addMenu(tr("monitor_group"))
+        choices = QActionGroup(group_menu)
+        grouped = False
+        metrics = group_menu.fontMetrics()
+        available = self.menu.screen().availableGeometry().width()
+        width = max(1, available - 64)
 
-        for source_id, source_menu in self.screen_menus.items():
-            if source_id == screen_id:
+        def add_choice(title: str, members: tuple[str, ...] = ()) -> QAction:
+
+            label = title
+            if members and metrics.horizontalAdvance(label) > width:
+                label = self.screen_title(members, positions=False) + " …"
+                if metrics.horizontalAdvance(label) > width:
+                    label = " ".join(str(self.screen_labels[key][0]) for key in members)
+
+            label = metrics.elidedText(label, Qt.TextElideMode.ElideRight, width)
+            action = group_menu.addAction(label)
+            if label != title:
+                action.setToolTip(title)
+                group_menu.setToolTipsVisible(True)
+            return action
+
+        for group in self.group_controller.online_groups():
+            current = screen_id in group
+            if current and len(group) == 1:
                 continue
 
-            action = follow_menu.addAction(source_menu.title())
+            action = add_choice(self.screen_title(group), group)
+            choices.addAction(action)
             action.setCheckable(True)
-            action.setChecked(sources.get(screen_id) == source_id)
-            action.setEnabled(self.follow_controller.can_follow(screen_id, source_id))
-            action.triggered.connect(
-                lambda checked=False, s=screen_id, origin=source_id: self.follow_controller.follow(s, origin)
-            )
+            if current:
+                action.setChecked(True)
+                grouped = True
+            else:
+                action.triggered.connect(
+                    lambda checked=False, target=group[0]: self.group_controller.join(screen_id, target)
+                )
+
+        group_menu.menuAction().setCheckable(True)
+        group_menu.menuAction().setChecked(grouped)
+        if grouped:
+            group_menu.addSeparator()
+            leave = add_choice(tr("leave_monitor_group"))
+            leave.triggered.connect(lambda: self.group_controller.leave(screen_id))
 
 
     def add_playback_actions(self, menu: QMenu, screen_id: str | None = None) -> tuple[tuple[QAction, str], ...]:
@@ -2092,10 +1994,7 @@ class Tray:
             action.setText(media_label(path).replace("&", "&&") if path else " ")
             action.setToolTip(path.name if path else "")
             action.setData(str(path) if path else None)
-            action.setChecked(bool(
-                wallpaper and path and path == wallpaper.current_media and
-                screen_id not in self.follow_controller.graph.sources
-            ))
+            action.setChecked(bool(wallpaper and path and path == wallpaper.current_media))
             action.setEnabled(wallpaper is not None and path is not None and path.is_file())
 
         for media_path in recent:
@@ -2204,11 +2103,10 @@ class Tray:
 
     def select_media(self, path: Path, screen_ids: tuple[str, ...], *, imported: bool = False) -> dict | None:
         """
-        在目標螢幕播放所選媒體, 同步成功切換的螢幕與其跟隨者並保存選取紀錄
+        套用指定群組的桌布, 一次操作只更新一次最近紀錄
         """
 
-        targets = [w for w in self.wallpapers.values() if w.screen_id in screen_ids and not w.is_exiting]
-        if self.is_exiting or (not targets and not imported):
+        if self.is_exiting or (not imported and not any(key in self.wallpapers for key in screen_ids)):
             return None
 
         try:
@@ -2220,19 +2118,9 @@ class Tray:
             self.report_media_error(path)
             return None
 
-        selected = []
-        for wallpaper in targets:
-            try:
-                wallpaper.set_play_media(path, config)
-                wallpaper.manual_play()
-                selected.append(wallpaper.screen_id)
-            except Exception:
-                self.report_media_error(path)
-
-        if selected:
+        if self.group_controller.select_media(media_path, screen_ids, config, self.report_media_error):
             if not imported:
                 config_store.media.use_recent(media_path)
-            self.follow_controller.media_selected(selected, media_path, config)
             logger.info("選擇桌布 - 播放")
 
         return config_store.media.save(config)
@@ -2283,9 +2171,12 @@ class Tray:
         self.cancel_import_action.setEnabled(True)
         self.cancel_import_action.setVisible(True)
 
-        self.import_screen_id = next(iter(self.wallpapers)) if len(filenames) == 1 and len(self.wallpapers) == 1 else None
-        self.import_applies_to_all = len(filenames) == 1 and len(self.wallpapers) > 1 and not get_media()
-        self.import_stopped_screens.clear()
+        self.import_targets.clear()
+        if len(filenames) == 1:
+            groups = self.group_controller.online_groups()
+            if len(groups) == 1 or (groups and not get_media()):
+                for group in groups:
+                    self.import_targets.update(self.groups.members(group[0]))
 
         self.import_thread = MediaImportThread([Path(filename) for filename in filenames])
         self.import_thread.progress.connect(self.update_import_progress, Qt.ConnectionType.QueuedConnection)
@@ -2315,15 +2206,13 @@ class Tray:
         if self.import_thread is not worker:
             return
 
-        screen_ids: tuple[str, ...] = ()
-
-        if self.import_applies_to_all:
-            screen_ids = tuple(self.wallpapers)
-
-        elif self.import_screen_id is not None and self.import_screen_id in self.wallpapers:
-            screen_ids = (self.import_screen_id,)
-
-        screen_ids = tuple(screen_id for screen_id in screen_ids if screen_id not in self.import_stopped_screens)
+        # 等待重掛期間也可能重新分組, 避免透過組員套用到已停止或無關的群組
+        screen_ids = tuple(
+            screen_id
+            for group in self.group_controller.online_groups()
+            if self.import_targets.issuperset(self.groups.members(group[0]))
+            for screen_id in group
+        )
 
         # 巢狀事件迴圈仍會收到匯入完成訊號, 等當次重掛離開後才切換媒體
         if (
@@ -2343,6 +2232,7 @@ class Tray:
                     return
 
         self.import_thread = None
+        self.import_targets.clear()
         worker.deleteLater()
 
         self.add_media_action.setText(tr("add_media"))
@@ -2487,6 +2377,7 @@ class Tray:
         if attribute is not None:
             for wallpaper in self.get_wallpapers():
                 setattr(wallpaper, attribute, checked)
+            self.group_controller.synchronize()
 
         return True
 
@@ -2602,9 +2493,8 @@ class Tray:
 
         self.is_exiting = True
         self.image_cache_clear_thread.requestInterruption()
-        self.follow_sync_timer.stop()
-        self.follow_restore_timer.stop()
-        self.follow_controller.shutdown()
+        self.group_sync_timer.stop()
+        self.group_controller.shutdown()
         self.wait_for_import()
 
         if self.import_thread is not None:
