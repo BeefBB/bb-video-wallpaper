@@ -45,11 +45,9 @@ You can also use "Open Wallpaper Folder" to add videos or images manually, then 
   - You can't delete wallpapers directly from the menu. Choose "Open Wallpaper Folder" and delete the file manually.
 - Why didn't my wallpaper change after I added a wallpaper?
   - With one monitor, a wallpaper is applied automatically only when you import a single file.
-  - With multiple monitors, a wallpaper is applied automatically only when you import a single file and the wallpaper folder previously contained no supported videos or images.
-  - In other cases, apply it manually from "Select Wallpaper" or the menu for each monitor.
-- Can I use different wallpapers on two monitors?
-  - Yes. Choose a wallpaper for each monitor from its menu in the system tray.
-  - To make one monitor switch wallpapers along with another, choose "Follow Monitor" in its menu, then select the monitor to follow.
+  - With multiple monitors, a wallpaper is applied automatically only when you import a single file and either all monitors are in the same group or the wallpaper folder previously contained no videos or images.
+- Can I keep the same wallpaper on two monitors?
+  - Yes. Click "Monitor Group" to put both monitors in the same group. You can leave the group from the same menu later.
 - Why does the video sometimes pause?
   - Some automatic pause options are enabled by default.
   - Check "Options" > "Auto Pause".
@@ -117,7 +115,7 @@ bb-video-wallpaper/
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py
- ├─ screen_follow.py
+ ├─ screen_groups.py
  ├─ windows_integration.py
  ├─ thumbnails.py
  └─ requirements.txt
@@ -201,10 +199,9 @@ Font size | "fontSize" | 11 pt, 6-48
 Wallpaper for each monitor | "screenWallpapers" | {}
 Media scaling modes | "scalingMode" | {}, uses fill when no setting exists
 Media background colors | "backgroundColor" | {}, automatically calculated and saved in Fit mode
-Monitor follow relationships | "screenFollows" | {}
-Delay before restoring monitor follow relationships on startup | "followRestoreDelayMs" | 3000 ms, 0-60000, only when saved follow relationships exist
-Periodic synchronization interval for following monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
-Playback synchronization tolerance for following monitors | "followSyncToleranceMs" | 500 ms, 0-10000
+Monitor groups | "screenGroups" | {}
+Periodic synchronization interval for grouped monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
+Playback synchronization tolerance for grouped monitors | "followSyncToleranceMs" | 500 ms, 0-10000
 Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va, dxva2, none
 Restore playback state after restart | "restorePlaybackState" | true
 Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor

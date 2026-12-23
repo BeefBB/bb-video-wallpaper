@@ -44,12 +44,10 @@
 - 怎麼刪除桌布?
   - 無法直接從選單刪除桌布, 需要點選 "開啟桌布資料夾" 後, 手動刪除
 - 為什麼新增桌布後, 桌布沒有換?
-  - 單螢幕 且 只有匯入一個檔案時, 才會自動套用
-  - 多螢幕 且 桌布資料夾原本沒有任何支援的影片或圖片 且 只匯入一個檔案時, 才會自動套用
-  - 其餘情況可從 "選擇桌布" 或各螢幕的選單手動套用
-- 兩台螢幕可以用不同桌布嗎?
-  - 可以. 從系統匣的各螢幕選單分別選取桌布
-  - 想讓其中一台隨另一台切換, 可在該螢幕的選單裡選 "跟隨螢幕", 再選擇想跟隨的目標螢幕
+  - 單螢幕, 一次只有匯入一個檔案時, 才會自動套用
+  - 多螢幕, (只有一個群組 或 資料夾原本沒有任何影片或圖片) 且 一次只有匯入一個檔案時, 才會自動套用
+- 兩台螢幕可以維持用相同桌布嗎?
+  - 可以. 點選 "螢幕群組" 後, 加入相同的群組, 之後可以在同一位置取消
 - 為什麼影片有時候暫停了?
   - 某些自動暫停選項是預設開啟的
   - 到 "選項" > "自動暫停" 查看
@@ -117,7 +115,7 @@ bb-video-wallpaper/
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py
- ├─ screen_follow.py
+ ├─ screen_groups.py
  ├─ windows_integration.py
  ├─ thumbnails.py
  └─ requirements.txt
@@ -201,10 +199,9 @@ Folder/
 各螢幕桌布               | "screenWallpapers"           | {}
 素材縮放模式             | "scalingMode"                | {}, 無紀錄時使用 fill
 素材留白顏色             | "backgroundColor"            | {}, 完整顯示時自動取色並保存
-螢幕跟隨關係             | "screenFollows"              | {}
-啟動時還原跟隨關係前等待 | "followRestoreDelayMs"       | 3000 ms, 0-60000, 有已保存的跟隨關係時才等待
-跟隨螢幕定期同步間隔     | "followSyncIntervalMs"       | 60000 ms, 1000-600000
-跟隨螢幕同步誤差容許值   | "followSyncToleranceMs"      | 500 ms, 0-10000
+螢幕群組                 | "screenGroups"               | {}
+螢幕群組定期同步間隔     | "followSyncIntervalMs"       | 60000 ms, 1000-600000
+螢幕群組同步誤差容許值   | "followSyncToleranceMs"      | 500 ms, 0-10000
 硬體解碼                 | "hardwareDecoding"           | any (自動), 可選 any, d3d11va, dxva2, none
 在重新啟動後恢復播放狀態 | "restorePlaybackState"       | true
 各螢幕手動播放狀態       | "screenPlaybackStates"       | {}, 各螢幕可為 play, pause 或 stop

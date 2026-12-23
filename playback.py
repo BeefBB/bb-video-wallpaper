@@ -55,12 +55,12 @@ class PlaybackTarget(Protocol):
 
     def get_auto_pause_reason(self) -> AutoPauseReason | None: ...
 
-    def apply_playback_state(self, state: PlaybackState | None = None) -> None: ...
+    def apply_playback_state(self, state: PlaybackState | None = None, *, force: bool = False) -> None: ...
 
 
 def update_auto_pause(members: Sequence[PlaybackTarget]) -> bool:
     """
-    單螢幕與跟隨群組共用暫停判斷, 回傳輸出狀態是否改變
+    單螢幕與螢幕群組共用暫停判斷, 回傳輸出狀態是否改變
     """
 
     if not members:

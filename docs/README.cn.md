@@ -45,11 +45,9 @@
   - 无法直接从菜单删除壁纸。请选择「打开壁纸文件夹」，然后手动删除壁纸文件。
 - 为什么添加壁纸后，壁纸没有切换？
   - 单屏幕时，只有导入一个文件才会自动应用。
-  - 多屏幕时，只有壁纸文件夹原本没有任何受支持的视频或图片，并且只导入一个文件，才会自动应用。
-  - 其他情况下，可以通过「选择壁纸」或各屏幕的菜单手动应用。
-- 两台屏幕可以使用不同的壁纸吗？
-  - 可以。从系统托盘中各屏幕的菜单分别选择壁纸。
-  - 如果想让一台屏幕随另一台切换，可以在该屏幕的菜单中选择「跟随屏幕」，再选择要跟随的屏幕。
+  - 多屏幕时，只有一次导入一个文件，且所有屏幕都在同一组或壁纸文件夹原本没有任何视频或图片，才会自动应用。
+- 两台屏幕可以一直使用相同的壁纸吗？
+  - 可以。点击「屏幕组」后，将两台屏幕加入同一组，之后可以在同一位置退出。
 - 为什么视频有时会暂停？
   - 部分自动暂停选项默认开启。
   - 可以在「选项」>「自动暂停」中查看。
@@ -117,7 +115,7 @@ bb-video-wallpaper/
  ├─ media_import.py
  ├─ media_preview.py
  ├─ playback.py
- ├─ screen_follow.py
+ ├─ screen_groups.py
  ├─ windows_integration.py
  ├─ thumbnails.py
  └─ requirements.txt
@@ -201,10 +199,9 @@ Folder/
 各屏幕壁纸 | "screenWallpapers" | {}
 素材缩放模式 | "scalingMode" | {}, 无记录时使用 fill
 素材留白颜色 | "backgroundColor" | {}, 完整显示时自动取色并保存
-屏幕跟随关系 | "screenFollows" | {}
-启动时恢复跟随关系前的等待 | "followRestoreDelayMs" | 3000 ms, 0-60000, 仅在有已保存的跟随关系时等待
-跟随屏幕定期同步间隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-跟随屏幕同步误差容许值 | "followSyncToleranceMs" | 500 ms, 0-10000
+屏幕组 | "screenGroups" | {}
+组内定期同步间隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
+组内同步误差容许值 | "followSyncToleranceMs" | 500 ms, 0-10000
 硬件解码 | "hardwareDecoding" | any (自动), 可选 any, d3d11va, dxva2, none
 在重新启动后恢复播放状态 | "restorePlaybackState" | true
 各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop

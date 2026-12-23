@@ -53,12 +53,12 @@ def add_previews(
     submenus = {
         "select_video", "options", "advanced", "font_size", "preview_size", "media_page_size",
         "recent_display_count", "auto_pause", "language",
-        "hardware_decoding", "reset_defaults", "scaling_mode", "background_color", "follow_monitor",
+        "hardware_decoding", "reset_defaults", "scaling_mode", "background_color", "monitor_group",
         *screens,
     }
 
     def add_preview(
-        name: str, *items: MenuItem, title_suffix: str = "", following: bool = False, disabled: tuple[str, ...] = (),
+        name: str, *items: MenuItem, title_suffix: str = "", grouped: bool = False, disabled: tuple[str, ...] = (),
     ) -> None:
         """
         建立一個預覽選單, 依項目加入分隔線, 子選單或動作並設定色票與勾選狀態
@@ -93,16 +93,16 @@ def add_previews(
                 label = item
                 if label in submenus:
                     action = preview.addMenu(text.get(label, label)).menuAction()
-                    if label == "follow_monitor":
+                    if label == "monitor_group":
                         action.setCheckable(True)
-                        action.setChecked(following)
+                        action.setChecked(grouped)
                 else:
                     action = preview.addAction(text.get(label, label))
 
             action.setEnabled(label not in disabled)
 
     if multiple:
-        main_items = ("all_play", "all_pause", "all_stop", None, *screens)
+        main_items = ("all_play", "all_pause", "all_stop", "all_play_from_start", None, *screens)
     else:
         main_items = (("play", True), ("pause", False), ("stop", False), None, "select_video")
 
@@ -133,7 +133,7 @@ def add_previews(
         "Ocean.mp4", "Rainy Night.mp4", "Sunset Drive.mp4",
     )
 
-    def media_items(selected: str | None) -> tuple[MenuItem, ...]:
+    def media_items(selected: str) -> tuple[MenuItem, ...]:
 
         return (
             "scaling_mode", "background_color", None,
@@ -144,19 +144,23 @@ def add_previews(
     if multiple:
         add_preview(
             screens[0], ("play", True), ("pause", False), ("stop", False),
-            None, "follow_monitor", *media_items("Ocean.mp4"),
+            None, "monitor_group", *media_items("Ocean.mp4"), grouped=True,
         )
         add_preview(
             screens[1], ("play", True), ("pause", False), ("stop", False),
-            None, "follow_monitor", *media_items("Clouds.jpg"), disabled=("pause",),
+            None, "monitor_group", *media_items("Clouds.jpg"), disabled=("pause",),
         )
         add_preview(
-            screens[2], ("play", False), ("pause", False), ("stop", False),
-            None, "follow_monitor", *media_items(None), following=True,
+            screens[2], ("play", True), ("pause", False), ("stop", False),
+            None, "monitor_group", *media_items("Ocean.mp4"), grouped=True,
         )
 
-        # 以最後一台螢幕為例, 跟隨清單排除自己
-        add_preview("follow_monitor", *((screen, screen == screens[0]) for screen in screens[:-1]))
+        group = f'{text["monitor"]} 1 3 ({text[positions[0]]}, {text[positions[2]]})'
+        add_preview("monitor_group", (group, False), title_suffix=" (未加入)")
+        add_preview(
+            "monitor_group", (group, True), (screens[1], False), None, "leave_monitor_group",
+            title_suffix=" (已加入)",
+        )
     else:
         add_preview("select_video", *media_items("Ocean.mp4"))
 
