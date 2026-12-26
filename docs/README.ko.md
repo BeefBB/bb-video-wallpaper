@@ -200,11 +200,11 @@ Folder/
 미디어 크기 조정 모드 | "scalingMode" | {}, 기록이 없으면 fill 사용
 미디어 여백 색상 | "backgroundColor" | {}, 맞춤 모드에서 자동으로 계산하고 저장
 모니터 그룹 | "screenGroups" | {}
-그룹 내 모니터의 정기 동기화 간격 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-그룹 내 모니터의 동기화 오차 허용값 | "followSyncToleranceMs" | 500 ms, 0-10000
 하드웨어 디코딩 | "hardwareDecoding" | any (자동), 사용 가능한 값: any, d3d11va, dxva2, none
 다시 시작한 후 재생 상태 복원 | "restorePlaybackState" | true
 모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
+동영상 재생 위치 확인 간격 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
+각 동영상의 예상 재생 위치와의 허용 오차 | "playbackSyncToleranceMs" | 500 ms, 0-10000
 창 최대화 시 자동 일시 중지 | "autoPauseIfFullscreen" | true
 시작 시 최대화 감지 지연 시간 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 화면 꺼짐 시 자동 일시 중지 | "autoPauseIfScreenOff" | true

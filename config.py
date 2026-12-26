@@ -38,12 +38,12 @@ CONFIG_KEY_ORDER = (
     "backgroundColor",
     # 螢幕群組
     "screenGroups",
-    "followSyncIntervalMs",
-    "followSyncToleranceMs",
     # 播放
     "hardwareDecoding",
     "restorePlaybackState",
     "screenPlaybackStates",
+    "playbackSyncIntervalMs",
+    "playbackSyncToleranceMs",
     # 自動暫停
     "autoPauseIfFullscreen",
     "fullscreenDetectionDelayMs",
@@ -62,7 +62,11 @@ CONFIG_KEY_ORDER = (
     # 匯入
     "maxBatchImportKiB",
 )
-CONFIG_KEYS = set(CONFIG_KEY_ORDER)
+SYNC_KEY_RENAMES = {
+    "followSyncIntervalMs": "playbackSyncIntervalMs",
+    "followSyncToleranceMs": "playbackSyncToleranceMs",
+}
+CONFIG_KEYS = set(CONFIG_KEY_ORDER) | set(SYNC_KEY_RENAMES)
 
 SUPPORTED_LANGUAGES = {
     "繁體中文": "zh-TW",
@@ -303,6 +307,9 @@ class ConfigStore:
         # 舊版的單向跟隨關係無法代表使用者同意雙向控制
         config.pop("screenFollows", None)
         config.pop("followRestoreDelayMs", None)
+        for old_key, new_key in SYNC_KEY_RENAMES.items():
+            if old_key in config:
+                config.setdefault(new_key, config.pop(old_key))
 
         # 開關選項, 使用布林值
         for key, default in CONFIG_DEFAULTS.items():
@@ -355,8 +362,8 @@ class ConfigStore:
             ("previewAnimationDurationMs", 140, 0, 10000),
             ("fullscreenDetectionDelayMs", 10000, 0, 60000),
             ("autoPauseCheckIntervalMs", 500, 100, 10000),
-            ("followSyncIntervalMs", 60000, 1000, 600000),
-            ("followSyncToleranceMs", 500, 0, 10000),
+            ("playbackSyncIntervalMs", 60000, 1000, 600000),
+            ("playbackSyncToleranceMs", 500, 0, 10000),
         ):
             value = config.get(key, default)
             if type(value) is not int:

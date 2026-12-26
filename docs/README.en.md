@@ -200,11 +200,11 @@ Wallpaper for each monitor | "screenWallpapers" | {}
 Media scaling modes | "scalingMode" | {}, uses fill when no setting exists
 Media background colors | "backgroundColor" | {}, automatically calculated and saved in Fit mode
 Monitor groups | "screenGroups" | {}
-Periodic synchronization interval for grouped monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
-Playback synchronization tolerance for grouped monitors | "followSyncToleranceMs" | 500 ms, 0-10000
 Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va, dxva2, none
 Restore playback state after restart | "restorePlaybackState" | true
 Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
+Playback position check interval | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
+Allowed drift from each video's expected position | "playbackSyncToleranceMs" | 500 ms, 0-10000
 Automatically pause when a window is maximized | "autoPauseIfFullscreen" | true
 Delay before detecting maximized windows on startup | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 Automatically pause when the screen is off | "autoPauseIfScreenOff" | true

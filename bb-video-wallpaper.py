@@ -22,7 +22,7 @@ import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
 from media_preview import MediaPreviewController, MediaPreviewMenu
-from playback import AutoPauseReason, PlaybackState, update_auto_pause
+from playback import AutoPauseReason, PlaybackState, big_ben, update_auto_pause
 from screen_groups import AutoPauseHandler, ScreenGroupController, ScreenGroups
 from thumbnails import (
     SUPPORTED_VIDEO_EXTENSIONS,
@@ -1128,7 +1128,7 @@ class Tray:
         self.groups = ScreenGroups(config["screenGroups"])
         self.group_controller = ScreenGroupController(
             self.wallpapers, config_store, self.groups,
-            sync_tolerance_ms=config["followSyncToleranceMs"],
+            sync_tolerance_ms=config["playbackSyncToleranceMs"],
         )
 
         self.menu = menu = QMenu()
@@ -1356,15 +1356,16 @@ class Tray:
             else None
         )
 
-        self.group_sync_timer = QTimer(menu)
-        self.group_sync_timer.timeout.connect(self.group_controller.synchronize)
-        self.group_sync_timer.start(config["followSyncIntervalMs"])
+        self.playback_sync_timer = QTimer(menu)
+        self.playback_sync_timer.timeout.connect(self.group_controller.synchronize)
+        self.playback_sync_timer.start(config["playbackSyncIntervalMs"])
 
         self.app.screenAdded.connect(self.add_screen)
         self.app.screenRemoved.connect(self.remove_screen)
 
+        startup_ms = big_ben()
         for screen in self.app.screens():
-            self.add_screen(screen, refresh=False)
+            self.add_screen(screen, startup_ms=startup_ms)
 
         self.group_controller.synchronize()
         self.request_backgrounds()
@@ -1372,7 +1373,7 @@ class Tray:
         self.tray.show()
 
 
-    def add_screen(self, screen: QScreen, *, refresh: bool = True) -> None:
+    def add_screen(self, screen: QScreen, *, startup_ms: int | None = None) -> None:
         """
         為新螢幕建立桌布
         """
@@ -1398,18 +1399,14 @@ class Tray:
         wallpaper.reattach_finished.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         screen.logicalDotsPerInchChanged.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
 
-        wallpaper.playback_started.connect(
-            lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection
-        )
-        wallpaper.reattach_finished.connect(
-            lambda: self.group_controller.on_ready(wallpaper, reattached=True), Qt.ConnectionType.QueuedConnection
-        )
-        self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup=not refresh)
+        for signal in (wallpaper.playback_started, wallpaper.reattach_finished):
+            signal.connect(lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection)
+        self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup_ms=startup_ms)
         wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
         wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         wallpaper.show()
 
-        if refresh:
+        if startup_ms is None:
             config_store.media.save()
             self.request_backgrounds()
             self.rebuild_screen_menus()
@@ -2511,7 +2508,7 @@ class Tray:
 
         self.is_exiting = True
         self.image_cache_clear_thread.requestInterruption()
-        self.group_sync_timer.stop()
+        self.playback_sync_timer.stop()
         self.group_controller.shutdown()
         self.wait_for_import()
 

@@ -200,11 +200,11 @@ Folder/
 素材缩放模式 | "scalingMode" | {}, 无记录时使用 fill
 素材留白颜色 | "backgroundColor" | {}, 完整显示时自动取色并保存
 屏幕组 | "screenGroups" | {}
-组内定期同步间隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-组内同步误差容许值 | "followSyncToleranceMs" | 500 ms, 0-10000
 硬件解码 | "hardwareDecoding" | any (自动), 可选 any, d3d11va, dxva2, none
 在重新启动后恢复播放状态 | "restorePlaybackState" | true
 各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
+视频进度定期校正间隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
+各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
 窗口最大化时自动暂停 | "autoPauseIfFullscreen" | true
 启动时延后最大化检测 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 屏幕关闭时自动暂停 | "autoPauseIfScreenOff" | true

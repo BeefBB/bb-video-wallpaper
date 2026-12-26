@@ -806,7 +806,11 @@ class Instance(QObject):
         if self._player is None or not self._is_ready() or self._state == "stop":
             return
 
-        if self._pending_time is not None and self._player.is_seekable():
+        # 暫停時若在影像輸出建立前定位, VLC 可能只更新進度而仍顯示首幀
+        if (
+            self._pending_time is not None and self._player.is_seekable() and
+            (self._state != "pause" or self._player.has_vout())
+        ):
             self._player.set_time(self._pending_time)
             self._pending_time = None
 

@@ -200,11 +200,11 @@ Folder/
 素材の拡大縮小モード | "scalingMode" | {}, 記録がない場合は fill
 素材の余白の色 | "backgroundColor" | {}, 全体を表示するときに自動で計算して保存
 モニターグループ | "screenGroups" | {}
-グループ内の定期同期間隔 | "followSyncIntervalMs" | 60000 ms, 1000-600000
-グループ内の同期誤差許容値 | "followSyncToleranceMs" | 500 ms, 0-10000
 ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
 再起動後に再生状態を復元 | "restorePlaybackState" | true
 各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
+動画の再生位置の確認間隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
+各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true
 起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 画面オフ時に自動一時停止 | "autoPauseIfScreenOff" | true
