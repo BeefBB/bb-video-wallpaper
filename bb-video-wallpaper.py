@@ -1600,17 +1600,25 @@ class Tray:
 
         multiple = screen_id is None and len(wallpapers) > 1
 
-        has_video = any(
-            w.current_media and w.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS
-            for w in wallpapers
-        )
+        enabled = {
+            "play": any(w.current_media is not None for w in wallpapers),
+            "pause": any(
+                w.current_media is not None and w.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS and
+                w.playback_state.requested_state != "stop"
+                for w in wallpapers
+            ),
+            "stop": bool(wallpapers),
+        }
 
-        actions = self.playback_actions if actions is None else actions
+        if actions is None:
+            actions = self.playback_actions
+            self.play_all_from_start_action.setEnabled(enabled["play"])
+
         for action, state in actions:
             action.setText(tr(f"all_{state}" if multiple else state))
             action.setCheckable(not multiple)
             action.setChecked(bool(not multiple and wallpaper and wallpaper.play_state == state))
-            action.setEnabled(bool(has_video if state == "pause" else wallpapers))
+            action.setEnabled(enabled[state])
 
 
     def get_wallpapers(self, screen_id: str | None = None) -> tuple[Wallpaper, ...]:
