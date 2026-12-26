@@ -423,7 +423,7 @@ class DesktopEventWindow(QWidget):
 
     def nativeEvent(self, eventType: QByteArray | bytes | bytearray | memoryview, message: int) -> tuple[bool, int]:
 
-        if self.taskbar_created_message and eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
+        if self.taskbar_created_message and eventType == b"windows_generic_MSG":
             msg = wintypes.MSG.from_address(int(message))
 
             if msg.message == self.taskbar_created_message:
@@ -446,7 +446,7 @@ class Wallpaper(QWidget):
     reattach_finished = Signal()
 
 
-    def __init__(self, config: dict, target_screen: QScreen | None = None) -> None:
+    def __init__(self, config: dict, target_screen: QScreen) -> None:
         """
         初始化指定螢幕的桌布, 失敗時釋放已建立的資源
         """
@@ -470,17 +470,12 @@ class Wallpaper(QWidget):
             raise
 
 
-    def _initialize(self, config: dict, target_screen: QScreen | None) -> None:
+    def _initialize(self, config: dict, target_screen: QScreen) -> None:
         """
         建立桌布資源
         """
 
         # 目標螢幕(這個桌布將掛載到的螢幕), 重掛時保留同一個目標
-        # 未指定時使用建立當下的主螢幕
-        if target_screen is None:
-            target_screen = QApplication.primaryScreen()
-            if target_screen is None:
-                raise RuntimeError("找不到可用的目標螢幕")
         self.target_screen = target_screen
         self.target_screen.geometryChanged.connect(self.on_screen_changed)
 
@@ -564,7 +559,7 @@ class Wallpaper(QWidget):
         收到螢幕電源通知時更新自動暫停狀態, 視窗銷毀時安排重掛
         """
 
-        if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
+        if eventType == b"windows_generic_MSG":
 
             # 解析 MSG 結構
             msg = wintypes.MSG.from_address(int(message))
