@@ -263,6 +263,7 @@ class Instance(QObject):
     """
 
     playback_started = Signal()
+    playback_info_changed = Signal()
     error = Signal(str)
     _player_event = Signal(int, str)
     _target_event = Signal(object, bool)
@@ -296,6 +297,7 @@ class Instance(QObject):
         self._state = "stop"
         self._visible = False
         self._pending_time: int | None = None
+        self._length_ms = 0
         self._video_size: QSizeF | None = None
         self._video_transposed = False
         self._output_transposed = False
@@ -395,6 +397,7 @@ class Instance(QObject):
         self._media = media
         self.current_media = source
         self._pending_time = None
+        self._length_ms = 0
         self._video_size = None
         self._video_transposed = False
         self._layout()
@@ -562,6 +565,7 @@ class Instance(QObject):
 
         self._state = "stop"
         self._pending_time = None
+        self._length_ms = 0
         self.hide()
         self._stop_player(process_events=process_events)
 
@@ -583,10 +587,19 @@ class Instance(QObject):
 
     def get_length(self) -> int:
         """
-        取得影片長度
+        重掛同一部影片時沿用已知的原始片長, 停止或換片時清除
         """
 
-        return max(0, self._player.get_length()) if self._player is not None else 0
+        if self._player is not None and self._state != "stop" and self._hwnd and self._stop_thread is None:
+            length = self._player.get_length()
+            if length > 0:
+                self._length_ms = length
+        return self._length_ms
+
+
+    def is_seekable(self) -> bool:
+
+        return self._player is not None and bool(self._player.is_seekable())
 
 
     def set_time(self, position: int) -> bool:
@@ -686,7 +699,7 @@ class Instance(QObject):
 
         self._detach_events()
 
-        for name in ("Playing", "Vout", "SeekableChanged", "ESSelected", "EncounteredError"):
+        for name in ("Playing", "Vout", "SeekableChanged", "LengthChanged", "ESSelected", "EncounteredError"):
             event_type = getattr(vlc.EventType, f"MediaPlayer{name}")
             self._events.event_attach(
                 event_type,
@@ -923,7 +936,12 @@ class Instance(QObject):
         if kind == "EncounteredError":
             path = self.current_media
             self.stop()
+            self.playback_info_changed.emit()
             self.error.emit(f"無法播放影片: {path}")
+            return
+
+        if kind == "LengthChanged":
+            self.playback_info_changed.emit()
             return
 
         self._read_video_size()
@@ -939,6 +957,8 @@ class Instance(QObject):
 
         if kind == "Playing":
             self.playback_started.emit()
+        elif kind == "SeekableChanged":
+            self.playback_info_changed.emit()
 
 
     @Slot(object, bool)

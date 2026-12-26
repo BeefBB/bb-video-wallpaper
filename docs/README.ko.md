@@ -205,6 +205,8 @@ Folder/
 모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
 동영상 재생 위치 확인 간격 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
 각 동영상의 예상 재생 위치와의 허용 오차 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+동영상 길이의 작은 차이 잘라내기 | "trimSmallLengthDifferences" | false
+동영상 길이 차이 기준값 | "lengthTrimThresholdMs" | 800 ms, 0-10000
 창 최대화 시 자동 일시 중지 | "autoPauseIfFullscreen" | true
 시작 시 최대화 감지 지연 시간 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 화면 꺼짐 시 자동 일시 중지 | "autoPauseIfScreenOff" | true

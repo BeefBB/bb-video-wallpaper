@@ -205,6 +205,8 @@ Folder/
 各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
 视频进度定期校正间隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
 各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+修剪微小长度差异 | "trimSmallLengthDifferences" | false
+修剪时长差异的阈值 | "lengthTrimThresholdMs" | 800 ms, 0-10000
 窗口最大化时自动暂停 | "autoPauseIfFullscreen" | true
 启动时延后最大化检测 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 屏幕关闭时自动暂停 | "autoPauseIfScreenOff" | true

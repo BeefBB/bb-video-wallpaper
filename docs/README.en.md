@@ -205,6 +205,8 @@ Restore playback state after restart | "restorePlaybackState" | true
 Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
 Playback position check interval | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
 Allowed drift from each video's expected position | "playbackSyncToleranceMs" | 500 ms, 0-10000
+Trim Small Length Differences | "trimSmallLengthDifferences" | false
+Threshold for trimming adjacent video lengths | "lengthTrimThresholdMs" | 800 ms, 0-10000
 Automatically pause when a window is maximized | "autoPauseIfFullscreen" | true
 Delay before detecting maximized windows on startup | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 Automatically pause when the screen is off | "autoPauseIfScreenOff" | true

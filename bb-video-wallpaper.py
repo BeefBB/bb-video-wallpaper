@@ -685,6 +685,11 @@ class Wallpaper(QWidget):
         return self.instance_video.get_length()
 
 
+    def is_seekable(self) -> bool:
+
+        return self.instance_video.is_seekable()
+
+
     def seek_time(self, position: int) -> bool:
         """
         設定影片進度
@@ -1129,6 +1134,8 @@ class Tray:
         self.group_controller = ScreenGroupController(
             self.wallpapers, config_store, self.groups,
             sync_tolerance_ms=config["playbackSyncToleranceMs"],
+            trim_enabled=config["trimSmallLengthDifferences"],
+            trim_threshold_ms=config["lengthTrimThresholdMs"],
         )
 
         self.menu = menu = QMenu()
@@ -1281,6 +1288,17 @@ class Tray:
 
         self.options_menu.addSeparator()
 
+        self.trim_action = self.options_menu.addAction(tr("trim_small_length_differences"))
+        self.trim_action.setCheckable(True)
+        self.trim_action.setChecked(config["trimSmallLengthDifferences"])
+        self.trim_action.triggered.connect(
+            lambda checked: self.trim_action.setChecked(
+                checked if self.set_playback_option("trimSmallLengthDifferences", checked) else not checked
+            )
+        )
+
+        self.options_menu.addSeparator()
+
         self.options_language_menu = self.options_menu.addMenu(tr("language"))
         self.options_language_menu.aboutToShow.connect(self.refresh_language_menu)
 
@@ -1401,6 +1419,9 @@ class Tray:
 
         for signal in (wallpaper.playback_started, wallpaper.reattach_finished):
             signal.connect(lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection)
+        wallpaper.instance_video.playback_info_changed.connect(
+            self.group_controller.refresh_loops, Qt.ConnectionType.QueuedConnection
+        )
         self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup_ms=startup_ms)
         wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
         wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
@@ -2389,7 +2410,9 @@ class Tray:
         if not config_store.save(config):
             return False
 
-        if attribute is not None:
+        if config_key == "trimSmallLengthDifferences":
+            self.group_controller.set_length_trimming(checked, config["lengthTrimThresholdMs"])
+        elif attribute is not None:
             for wallpaper in self.get_wallpapers():
                 setattr(wallpaper, attribute, checked)
             self.group_controller.synchronize()

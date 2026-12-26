@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_DEFAULTS = {
     "restorePlaybackState": True,
+    "trimSmallLengthDifferences": False,
     "autoPauseIfFullscreen": True,
     "autoPauseIfScreenOff": True,
     "autoPauseIfOnBattery": False,
@@ -44,6 +45,8 @@ CONFIG_KEY_ORDER = (
     "screenPlaybackStates",
     "playbackSyncIntervalMs",
     "playbackSyncToleranceMs",
+    "trimSmallLengthDifferences",
+    "lengthTrimThresholdMs",
     # 自動暫停
     "autoPauseIfFullscreen",
     "fullscreenDetectionDelayMs",
@@ -364,6 +367,7 @@ class ConfigStore:
             ("autoPauseCheckIntervalMs", 500, 100, 10000),
             ("playbackSyncIntervalMs", 60000, 1000, 600000),
             ("playbackSyncToleranceMs", 500, 0, 10000),
+            ("lengthTrimThresholdMs", 800, 0, 10000),
         ):
             value = config.get(key, default)
             if type(value) is not int:

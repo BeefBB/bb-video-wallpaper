@@ -21,6 +21,23 @@ def big_ben() -> int:
     return time.monotonic_ns() // 1_000_000
 
 
+def get_loop_lengths(lengths: set[int], threshold_ms: int) -> dict[int, int]:
+    """
+    比較相鄰的原始片長, 連續小於門檻的影片使用其中最短的片長
+    """
+
+    result = {}
+    previous = None
+    shortest = 0
+    for length in sorted(lengths):
+        if previous is None or length - previous >= threshold_ms:
+            shortest = length
+        result[length] = shortest
+        previous = length
+
+    return result
+
+
 @dataclass(frozen=True)
 class PlaybackTimeline:
     """

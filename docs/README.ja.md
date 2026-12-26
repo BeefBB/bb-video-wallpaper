@@ -205,6 +205,8 @@ Folder/
 各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
 動画の再生位置の確認間隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
 各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+動画の長さのわずかな差を切り詰める | "trimSmallLengthDifferences" | false
+切り詰める長さの差のしきい値 | "lengthTrimThresholdMs" | 800 ms, 0-10000
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true
 起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
 画面オフ時に自動一時停止 | "autoPauseIfScreenOff" | true
