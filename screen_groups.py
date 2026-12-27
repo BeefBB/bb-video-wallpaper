@@ -146,7 +146,7 @@ class ScreenGroupController:
         config_store: ConfigStore,
         groups: ScreenGroups,
         *,
-        sync_tolerance_ms: int = 500,
+        sync_tolerance_ms: int = 250,
         trim_enabled: bool = False,
         trim_threshold_ms: int = 800,
     ) -> None:

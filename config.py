@@ -369,7 +369,7 @@ class ConfigStore:
             ("fullscreenDetectionDelayMs", 10000, 0, QT_INT_MAX),
             ("autoPauseCheckIntervalMs", 500, 100, QT_INT_MAX),
             ("playbackSyncIntervalMs", 60000, 1000, QT_INT_MAX),
-            ("playbackSyncToleranceMs", 500, 0, None),
+            ("playbackSyncToleranceMs", 250, 0, None),
             ("lengthTrimThresholdMs", 800, 0, None),
         ):
             value = config.get(key, default)

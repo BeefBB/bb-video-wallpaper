@@ -204,7 +204,7 @@ Folder/
 再起動後に再生状態を復元 | "restorePlaybackState" | true
 各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
 動画の再生位置の確認間隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
-各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 500 ms, 0 以上の整数, 上限なし
+各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 250 ms, 0 以上の整数, 上限なし
 動画の長さのわずかな差を切り詰める | "trimSmallLengthDifferences" | false
 切り詰める長さの差のしきい値 | "lengthTrimThresholdMs" | 800 ms, 0 以上の整数, 上限なし
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true

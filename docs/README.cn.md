@@ -204,7 +204,7 @@ Folder/
 在重新启动后恢复播放状态 | "restorePlaybackState" | true
 各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
 视频进度定期校正间隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
-各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 500 ms, 非负整数, 无上限
+各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 250 ms, 非负整数, 无上限
 修剪微小长度差异 | "trimSmallLengthDifferences" | false
 修剪时长差异的阈值 | "lengthTrimThresholdMs" | 800 ms, 非负整数, 无上限
 窗口最大化时自动暂停 | "autoPauseIfFullscreen" | true

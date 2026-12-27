@@ -204,7 +204,7 @@ Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va,
 Restore playback state after restart | "restorePlaybackState" | true
 Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
 Playback position check interval | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
-Allowed drift from each video's expected position | "playbackSyncToleranceMs" | 500 ms, nonnegative integer, no upper limit
+Allowed drift from each video's expected position | "playbackSyncToleranceMs" | 250 ms, nonnegative integer, no upper limit
 Trim Small Length Differences | "trimSmallLengthDifferences" | false
 Threshold for trimming adjacent video lengths | "lengthTrimThresholdMs" | 800 ms, nonnegative integer, no upper limit
 Automatically pause when a window is maximized | "autoPauseIfFullscreen" | true
