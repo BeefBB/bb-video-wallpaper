@@ -269,11 +269,11 @@ class ScreenGroupController:
         screen_id = wallpaper.screen_id
         peers = [w for w in self._online_members(screen_id) if w is not wallpaper]
         changes = self.config_store.media
+        saved = config["screenWallpapers"] | changes.wallpapers
         if peers:
             selection = self._selection(peers[0])
             self._set_timeline((screen_id,), self._timelines.get(peers[0].screen_id))
         else:
-            saved = config["screenWallpapers"] | changes.wallpapers
             states = config["screenPlaybackStates"] | changes.playback_states
             path = None
             command = states.get(screen_id, "play")
@@ -314,13 +314,15 @@ class ScreenGroupController:
             logger.exception("載入初始桌布失敗 - %s - %s", screen_id, selection.path)
         else:
             if selection.path is not None:
-                if screen_id not in config["screenWallpapers"] or peers:
+                if peers:
                     changes.set_wallpaper(screen_id, media_path)
-                if not peers and not config["restorePlaybackState"]:
+                    changes.playback_states[screen_id] = wallpaper.playback_state.requested_state
+                elif saved.get(screen_id) != media_path:
+                    # 替代桌布載入成功後, 同步更新同組離線成員的紀錄
+                    self._remember(screen_id, media_path, wallpaper.playback_state.requested_state)
+                elif not config["restorePlaybackState"]:
                     for member in self.groups.members(screen_id):
                         changes.playback_states[member] = "play"
-                elif peers or screen_id not in config["screenWallpapers"]:
-                    changes.playback_states[screen_id] = wallpaper.playback_state.requested_state
                 logger.info("初始桌布 - %s", selection.path)
 
         if startup_ms is None:
