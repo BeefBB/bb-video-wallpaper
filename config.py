@@ -21,6 +21,9 @@ from thumbnails import get_ray_mode
 logger = logging.getLogger(__name__)
 
 
+# QTimer 與 QPropertyAnimation 的毫秒參數使用 32 位元有號整數
+QT_INT_MAX = 2**31 - 1
+
 CONFIG_DEFAULTS = {
     "restorePlaybackState": True,
     "trimSmallLengthDifferences": False,
@@ -359,23 +362,27 @@ class ConfigStore:
 
         # 整數設定, 各自限制範圍
         for key, default, minimum, maximum in (
-            ("mediaPageSize", 30, 10, 300),
-            ("previewDelayMs", 1000, 0, 10000),
-            ("previewResetDelayMs", 2000, 0, 10000),
-            ("previewAnimationDurationMs", 140, 0, 10000),
-            ("fullscreenDetectionDelayMs", 10000, 0, 60000),
-            ("autoPauseCheckIntervalMs", 500, 100, 10000),
-            ("playbackSyncIntervalMs", 60000, 1000, 600000),
-            ("playbackSyncToleranceMs", 500, 0, 10000),
-            ("lengthTrimThresholdMs", 800, 0, 10000),
+            ("mediaPageSize", 30, 1, 300),
+            ("previewDelayMs", 1000, 0, QT_INT_MAX),
+            ("previewResetDelayMs", 2000, 0, QT_INT_MAX),
+            ("previewAnimationDurationMs", 140, 0, QT_INT_MAX),
+            ("fullscreenDetectionDelayMs", 10000, 0, QT_INT_MAX),
+            ("autoPauseCheckIntervalMs", 500, 100, QT_INT_MAX),
+            ("playbackSyncIntervalMs", 60000, 1000, QT_INT_MAX),
+            ("playbackSyncToleranceMs", 500, 0, None),
+            ("lengthTrimThresholdMs", 800, 0, None),
         ):
             value = config.get(key, default)
             if type(value) is not int:
                 report("設定欄位 %s 無效, 使用預設值", key)
                 value = default
-            elif not minimum <= value <= maximum:
-                report("設定欄位 %s 超出 %s 到 %s, 已限制範圍", key, minimum, maximum)
-            config[key] = max(minimum, min(maximum, value))
+            elif value < minimum:
+                report("設定欄位 %s 低於 %s, 已限制範圍", key, minimum)
+                value = minimum
+            elif maximum is not None and value > maximum:
+                report("設定欄位 %s 超過 %s, 已限制範圍", key, maximum)
+                value = maximum
+            config[key] = value
 
         # 多選匯入總大小上限, 使用正整數 KiB
         max_batch_import_kib = config.get("maxBatchImportKiB", 30 * 1024 * 1024)

@@ -203,20 +203,20 @@ Folder/
 하드웨어 디코딩 | "hardwareDecoding" | any (자동), 사용 가능한 값: any, d3d11va, dxva2, none
 다시 시작한 후 재생 상태 복원 | "restorePlaybackState" | true
 모니터별 수동 재생 상태 | "screenPlaybackStates" | {}, 모니터마다 play, pause, stop 중 하나
-동영상 재생 위치 확인 간격 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
-각 동영상의 예상 재생 위치와의 허용 오차 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+동영상 재생 위치 확인 간격 | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
+각 동영상의 예상 재생 위치와의 허용 오차 | "playbackSyncToleranceMs" | 500 ms, 0 이상의 정수, 상한 없음
 동영상 길이의 작은 차이 잘라내기 | "trimSmallLengthDifferences" | false
-동영상 길이 차이 기준값 | "lengthTrimThresholdMs" | 800 ms, 0-10000
+동영상 길이 차이 기준값 | "lengthTrimThresholdMs" | 800 ms, 0 이상의 정수, 상한 없음
 창 최대화 시 자동 일시 중지 | "autoPauseIfFullscreen" | true
-시작 시 최대화 감지 지연 시간 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
+시작 시 최대화 감지 지연 시간 | "fullscreenDetectionDelayMs" | 10000 ms, 0-2147483647
 화면 꺼짐 시 자동 일시 중지 | "autoPauseIfScreenOff" | true
 배터리 사용 시 자동 일시 중지 | "autoPauseIfOnBattery" | false
-자동 일시 중지 확인 간격 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
+자동 일시 중지 확인 간격 | "autoPauseCheckIntervalMs" | 500 ms, 100-2147483647
 미리보기 크기 | "previewSize" | 3 (보통), 0은 미리보기 사용 안 함, 1-5는 100-500 px에 대응
-첫 미리보기 표시 전 대기 시간 | "previewDelayMs" | 1000 ms, 0-10000
-항목을 벗어난 뒤 미리보기 모드를 종료하기까지의 시간 | "previewResetDelayMs" | 2000 ms, 0-10000
-미리보기 애니메이션 시간 | "previewAnimationDurationMs" | 140 ms, 0-10000
-페이지당 표시 개수 | "mediaPageSize" | 30개, 10-300
+첫 미리보기 표시 전 대기 시간 | "previewDelayMs" | 1000 ms, 0-2147483647
+항목을 벗어난 뒤 미리보기 모드를 종료하기까지의 시간 | "previewResetDelayMs" | 2000 ms, 0-2147483647
+미리보기 애니메이션 시간 | "previewAnimationDurationMs" | 140 ms, 0-2147483647
+페이지당 표시 개수 | "mediaPageSize" | 30개, 1-300
 최근 기록 표시 개수 | "recentDisplayCount" | 6개, 0-20
 최근 사용 기록 | "recentVideo" | [], 0-20개
 여러 파일 선택 시 총 크기 제한 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 양의 정수

@@ -203,20 +203,20 @@ Folder/
 ハードウェアデコード | "hardwareDecoding" | any (自動), 選択肢: any, d3d11va, dxva2, none
 再起動後に再生状態を復元 | "restorePlaybackState" | true
 各モニターの手動再生状態 | "screenPlaybackStates" | {}, 各モニターに play、pause、stop のいずれか
-動画の再生位置の確認間隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
-各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+動画の再生位置の確認間隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
+各動画の再生位置と基準位置の許容誤差 | "playbackSyncToleranceMs" | 500 ms, 0 以上の整数, 上限なし
 動画の長さのわずかな差を切り詰める | "trimSmallLengthDifferences" | false
-切り詰める長さの差のしきい値 | "lengthTrimThresholdMs" | 800 ms, 0-10000
+切り詰める長さの差のしきい値 | "lengthTrimThresholdMs" | 800 ms, 0 以上の整数, 上限なし
 ウィンドウ最大化時に自動一時停止 | "autoPauseIfFullscreen" | true
-起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
+起動時の最大化検出開始までの待機時間 | "fullscreenDetectionDelayMs" | 10000 ms, 0-2147483647
 画面オフ時に自動一時停止 | "autoPauseIfScreenOff" | true
 バッテリー駆動時に自動一時停止 | "autoPauseIfOnBattery" | false
-自動一時停止の確認間隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
+自動一時停止の確認間隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-2147483647
 プレビューサイズ | "previewSize" | 3 (標準), 0 はプレビューを無効化, 1-5 は 100-500 px に対応
-初回プレビュー表示までの待機時間 | "previewDelayMs" | 1000 ms, 0-10000
-項目から離れた後にプレビューモードを終了するまでの時間 | "previewResetDelayMs" | 2000 ms, 0-10000
-プレビューアニメーションの時間 | "previewAnimationDurationMs" | 140 ms, 0-10000
-1ページの表示件数 | "mediaPageSize" | 30 件, 10-300
+初回プレビュー表示までの待機時間 | "previewDelayMs" | 1000 ms, 0-2147483647
+項目から離れた後にプレビューモードを終了するまでの時間 | "previewResetDelayMs" | 2000 ms, 0-2147483647
+プレビューアニメーションの時間 | "previewAnimationDurationMs" | 140 ms, 0-2147483647
+1ページの表示件数 | "mediaPageSize" | 30 件, 1-300
 最近の使用履歴の表示件数 | "recentDisplayCount" | 6 件, 0-20
 最近の使用履歴 | "recentVideo" | [], 0-20 件
 複数選択時の合計サイズ上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正の整数

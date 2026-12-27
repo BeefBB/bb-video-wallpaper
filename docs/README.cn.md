@@ -203,20 +203,20 @@ Folder/
 硬件解码 | "hardwareDecoding" | any (自动), 可选 any, d3d11va, dxva2, none
 在重新启动后恢复播放状态 | "restorePlaybackState" | true
 各屏幕的手动播放状态 | "screenPlaybackStates" | {}, 每个屏幕可为 play、pause 或 stop
-视频进度定期校正间隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-600000
-各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 500 ms, 0-10000
+视频进度定期校正间隔 | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
+各视频与预期进度的容许误差 | "playbackSyncToleranceMs" | 500 ms, 非负整数, 无上限
 修剪微小长度差异 | "trimSmallLengthDifferences" | false
-修剪时长差异的阈值 | "lengthTrimThresholdMs" | 800 ms, 0-10000
+修剪时长差异的阈值 | "lengthTrimThresholdMs" | 800 ms, 非负整数, 无上限
 窗口最大化时自动暂停 | "autoPauseIfFullscreen" | true
-启动时延后最大化检测 | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
+启动时延后最大化检测 | "fullscreenDetectionDelayMs" | 10000 ms, 0-2147483647
 屏幕关闭时自动暂停 | "autoPauseIfScreenOff" | true
 未接通电源时自动暂停 | "autoPauseIfOnBattery" | false
-自动暂停检查间隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
+自动暂停检查间隔 | "autoPauseCheckIntervalMs" | 500 ms, 100-2147483647
 预览大小 | "previewSize" | 3 (普通), 0 禁用预览, 1-5 对应 100-500 px
-首次显示预览的等待时间 | "previewDelayMs" | 1000 ms, 0-10000
-离开选项后退出预览模式的延迟 | "previewResetDelayMs" | 2000 ms, 0-10000
-预览动画时间 | "previewAnimationDurationMs" | 140 ms, 0-10000
-每页显示条数 | "mediaPageSize" | 30 条, 10-300
+首次显示预览的等待时间 | "previewDelayMs" | 1000 ms, 0-2147483647
+离开选项后退出预览模式的延迟 | "previewResetDelayMs" | 2000 ms, 0-2147483647
+预览动画时间 | "previewAnimationDurationMs" | 140 ms, 0-2147483647
+每页显示条数 | "mediaPageSize" | 30 条, 1-300
 最近记录显示条数 | "recentDisplayCount" | 6 条, 0-20
 最近使用记录 | "recentVideo" | [], 0-20 条
 多选导入总大小上限 | "maxBatchImportKiB" | 31457280 KiB (30 GiB), 正整数
