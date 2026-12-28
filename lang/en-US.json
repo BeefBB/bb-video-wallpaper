@@ -89,6 +89,7 @@
   "auto_pause_fullscreen": "When a window is maximized",
   "auto_pause_screen_off": "When the screen is off",
   "auto_pause_battery": "When on battery",
+  "trim_small_length_differences": "Trim Small Length Differences",
   "font_size": "Text Size",
   "preview_size": "Preview Size",
   "preview_disabled": "Disable Preview",

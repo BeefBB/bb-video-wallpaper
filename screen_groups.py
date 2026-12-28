@@ -11,7 +11,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, TypeGuard
 from uuid import uuid4
 
-from playback import PlaybackCommand, PlaybackState, PlaybackTarget, update_auto_pause
+from PySide6.QtCore import Qt, QTimer
+
+from playback import (
+    PlaybackCommand, PlaybackState, PlaybackTarget, PlaybackTimeline, big_ben, get_loop_lengths, update_auto_pause,
+)
 from thumbnails import SUPPORTED_VIDEO_EXTENSIONS
 
 if TYPE_CHECKING:
@@ -19,6 +23,9 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+# VLC 定位後可能仍回報舊進度, 等待更新再補查一次
+VERIFY_DELAY_MS = 500
 
 
 class GroupWallpaper(PlaybackTarget, Protocol):
@@ -30,6 +37,8 @@ class GroupWallpaper(PlaybackTarget, Protocol):
     def get_playback_time(self) -> int | None: ...
 
     def get_playback_length(self) -> int: ...
+
+    def is_seekable(self) -> bool: ...
 
     def seek_time(self, position: int) -> bool: ...
 
@@ -120,6 +129,12 @@ class _Selection:
     from_start: bool = False
 
 
+@dataclass(frozen=True)
+class _TrimmedLoop:
+    length_ms: int
+    deadline_ms: int | None
+
+
 class ScreenGroupController:
     """
     在 Qt 主執行緒協調在線桌布, 依完整群組保存使用者的操作
@@ -131,7 +146,9 @@ class ScreenGroupController:
         config_store: ConfigStore,
         groups: ScreenGroups,
         *,
-        sync_tolerance_ms: int = 500,
+        sync_tolerance_ms: int = 250,
+        trim_enabled: bool = False,
+        trim_threshold_ms: int = 800,
     ) -> None:
 
         self.wallpapers = wallpapers
@@ -140,8 +157,17 @@ class ScreenGroupController:
         self._sync_tolerance_ms = sync_tolerance_ms
         # 重掛期間只保留最新的選擇, 待輸出恢復後補套
         self._pending: dict[str, _Selection] = {}
-        # 尚未對齊的新成員不能當作基準, True 表示下次計時器觸發時再確認一次
-        self._joining: dict[str, bool] = {}
+        # 同組共用不可變的時間紀錄, 退出群組後可從原進度各自繼續
+        self._timelines: dict[str, PlaybackTimeline] = {}
+        self._verify_after: dict[str, int] = {}
+        self._trim_enabled = trim_enabled
+        self._trim_threshold_ms = trim_threshold_ms
+        self._loops: dict[str, _TrimmedLoop] = {}
+        self._realign: set[str] = set()
+        self._loop_timer = QTimer()
+        self._loop_timer.setSingleShot(True)
+        self._loop_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._loop_timer.timeout.connect(self.refresh_loops)
         self.is_exiting = False
 
 
@@ -163,6 +189,31 @@ class ScreenGroupController:
         return self._pending.get(wallpaper.screen_id) or _Selection(wallpaper.current_media, wallpaper.playback_state)
 
 
+    def _set_timeline(self, group: tuple[str, ...], timeline: PlaybackTimeline | None) -> None:
+
+        for member in group:
+            if timeline is None:
+                self._timelines.pop(member, None)
+                self._verify_after.pop(member, None)
+                self._loops.pop(member, None)
+                self._realign.discard(member)
+            else:
+                self._timelines[member] = timeline
+
+
+    def _update_timeline(
+        self, group: tuple[str, ...], path: Path | None, state: PlaybackCommand, now_ms: int, *, restart: bool = False
+    ) -> None:
+
+        if state == "stop" or path is None or path.suffix.lower() not in SUPPORTED_VIDEO_EXTENSIONS:
+            self._set_timeline(group, None)
+            return
+
+        previous = None if restart else self._timelines.get(group[0])
+        timeline = previous or PlaybackTimeline()
+        self._set_timeline(group, timeline.set_playing(state == "play", now_ms))
+
+
     def _apply(
         self, wallpaper: GroupWallpaper, selection: _Selection, config: dict | None = None, *, force: bool = False
     ) -> None:
@@ -182,9 +233,19 @@ class ScreenGroupController:
             if config is None:
                 config = self.config_store.load()
             wallpaper.set_play_media(selection.path, config, state=selection.state)
+            self._verify_after.pop(screen_id, None)
+            self._loops.pop(screen_id, None)
+            self._realign.discard(screen_id)
         else:
             if selection.from_start:
                 wallpaper.rewind_video()
+                if not wallpaper.is_image():
+                    # 舊片尾可能在其他播放器歸零時到期
+                    loop = self._loops.get(screen_id)
+                    if loop is not None:
+                        self._loops[screen_id] = _TrimmedLoop(loop.length_ms, None)
+                    self._realign.discard(screen_id)
+                    self._verify_after[screen_id] = big_ben() + VERIFY_DELAY_MS
             wallpaper.apply_playback_state(selection.state, force=force)
 
         self._pending.pop(screen_id, None)
@@ -199,7 +260,7 @@ class ScreenGroupController:
 
 
     def add_screen(
-        self, wallpaper: GroupWallpaper, config: dict, first_media: Callable[[], Path | None], *, startup: bool
+        self, wallpaper: GroupWallpaper, config: dict, first_media: Callable[[], Path | None], *, startup_ms: int | None
     ) -> None:
         """
         回到已有在線成員的群組時, 直接載入群組目前的桌布, 避免短暫播放舊紀錄
@@ -208,12 +269,11 @@ class ScreenGroupController:
         screen_id = wallpaper.screen_id
         peers = [w for w in self._online_members(screen_id) if w is not wallpaper]
         changes = self.config_store.media
+        saved = config["screenWallpapers"] | changes.wallpapers
         if peers:
             selection = self._selection(peers[0])
-            if not startup:
-                self._joining[screen_id] = True
+            self._set_timeline((screen_id,), self._timelines.get(peers[0].screen_id))
         else:
-            saved = config["screenWallpapers"] | changes.wallpapers
             states = config["screenPlaybackStates"] | changes.playback_states
             path = None
             command = states.get(screen_id, "play")
@@ -240,6 +300,8 @@ class ScreenGroupController:
                 return
 
             selection = _Selection(path, PlaybackState(command if config["restorePlaybackState"] else "play"))
+            now_ms = startup_ms if startup_ms is not None else big_ben()
+            self._update_timeline((screen_id,), path, selection.state.effective_state, now_ms)
 
         try:
             media_path = self.config_store.relative_media_path(selection.path) if selection.path else None
@@ -247,19 +309,23 @@ class ScreenGroupController:
         except Exception:
             if peers:
                 self._pending[screen_id] = selection
+            else:
+                self._set_timeline((screen_id,), None)
             logger.exception("載入初始桌布失敗 - %s - %s", screen_id, selection.path)
         else:
             if selection.path is not None:
-                if screen_id not in config["screenWallpapers"] or peers:
+                if peers:
                     changes.set_wallpaper(screen_id, media_path)
-                if not peers and not config["restorePlaybackState"]:
+                    changes.playback_states[screen_id] = wallpaper.playback_state.requested_state
+                elif saved.get(screen_id) != media_path:
+                    # 替代桌布載入成功後, 同步更新同組離線成員的紀錄
+                    self._remember(screen_id, media_path, wallpaper.playback_state.requested_state)
+                elif not config["restorePlaybackState"]:
                     for member in self.groups.members(screen_id):
                         changes.playback_states[member] = "play"
-                elif peers or screen_id not in config["screenWallpapers"]:
-                    changes.playback_states[screen_id] = wallpaper.playback_state.requested_state
                 logger.info("初始桌布 - %s", selection.path)
 
-        if not startup:
+        if startup_ms is None:
             self._refresh(screen_id)
 
 
@@ -269,7 +335,7 @@ class ScreenGroupController:
         """
 
         self._pending.pop(screen_id, None)
-        self._joining.pop(screen_id, None)
+        self._set_timeline((screen_id,), None)
         self._refresh(screen_id)
 
 
@@ -297,8 +363,8 @@ class ScreenGroupController:
 
         self.config_store.media.groups.update(changes)
         self._remember(screen_id, media_path, selection.state.requested_state)
-        self._joining.pop(screen_id, None)
-        self._joining[screen_id] = True
+        self._verify_after.pop(screen_id, None)
+        self._set_timeline((screen_id,), self._timelines.get(target_id))
         try:
             self._apply(wallpaper, selection)
         except Exception:
@@ -319,7 +385,6 @@ class ScreenGroupController:
         if not self.groups.leave(screen_id):
             return
 
-        self._joining.pop(screen_id, None)
         self.config_store.media.groups[screen_id] = None
         self.config_store.media.save()
         self._refresh_after_move(screen_id, previous)
@@ -344,6 +409,7 @@ class ScreenGroupController:
 
         path = self.config_store.media_dir / media_path
         selection = _Selection(path, PlaybackState("play"), reload_media=True)
+        now_ms = big_ben()
         selected = False
         reported = False
         for group in self.online_groups():
@@ -374,10 +440,9 @@ class ScreenGroupController:
 
             for wallpaper in failed:
                 self._pending[wallpaper.screen_id] = selection
-            for member in group:
-                self._joining.pop(member, None)
+            self._update_timeline(group, path, "play", now_ms, restart=True)
             self._remember(group[0], media_path, "play")
-            self._refresh(group[0])
+            self._refresh(group[0], now_ms=now_ms)
             selected = True
 
         return selected
@@ -389,7 +454,9 @@ class ScreenGroupController:
         """
 
         from_start = command == "play" and from_start
-        restarted_groups: list[str] = []
+        # 一次操作共用同一時刻, 不計入各播放器依序執行命令的時間差
+        now_ms = big_ben()
+        affected_groups: list[str] = []
         for group in self.online_groups():
             if screen_id is not None and screen_id not in group:
                 continue
@@ -404,9 +471,8 @@ class ScreenGroupController:
             ):
                 continue
 
+            self._update_timeline(group, current.path, command, now_ms, restart=from_start)
             for member in group:
-                if command == "stop" or from_start:
-                    self._joining.pop(member, None)
                 pending = self._pending.get(member)
                 selection = _Selection(
                     current.path, PlaybackState(command),
@@ -421,20 +487,17 @@ class ScreenGroupController:
 
             for member in self.groups.members(group[0]):
                 self.config_store.media.playback_states[member] = command
-            if from_start:
-                restarted_groups.append(group[0])
-            else:
-                self._refresh(group[0])
+            affected_groups.append(group[0])
 
-        # 先送完所有歸零要求再偵測遮蔽, 避免立即用 VLC 尚未更新的舊進度校正
-        for member in restarted_groups:
-            self._update_auto_pause(self._online_members(member))
+        # 先送完所有播放要求再偵測遮蔽
+        for member in affected_groups:
+            self._refresh(member, now_ms=now_ms)
 
         self.config_store.media.save()
         logger.info("手動播放狀態 - %s - %s", screen_id or "全部", "從頭播放" if from_start else command)
 
 
-    def on_ready(self, wallpaper: GroupWallpaper, *, reattached: bool = False) -> None:
+    def on_ready(self, wallpaper: GroupWallpaper) -> None:
         """
         重新連線後忽略舊物件留在 Qt 佇列中的通知
         """
@@ -442,9 +505,6 @@ class ScreenGroupController:
         if self.is_exiting or self.wallpapers.get(wallpaper.screen_id) is not wallpaper:
             return
 
-        if reattached:
-            # 剛恢復的進度可能已過時, 優先對齊仍在播放的成員
-            self._joining[wallpaper.screen_id] = True
         self._synchronize_group(self._online_members(wallpaper.screen_id))
 
 
@@ -463,8 +523,6 @@ class ScreenGroupController:
             if selection is None or wallpaper.is_recreating or wallpaper.is_exiting:
                 continue
             try:
-                if selection.reload_media or wallpaper.current_media != selection.path:
-                    self._joining[wallpaper.screen_id] = True
                 self._apply(wallpaper, selection)
             except Exception:
                 logger.exception("補套群組桌布失敗 - %s", wallpaper.screen_id)
@@ -473,84 +531,185 @@ class ScreenGroupController:
         self._align(members)
 
 
-    def _refresh(self, screen_id: str) -> None:
+    def _refresh(self, screen_id: str, *, now_ms: int | None = None) -> None:
 
         if self.is_exiting:
             return
 
         members = self._online_members(screen_id)
-        self._update_auto_pause(members)
+        self._update_auto_pause(members, now_ms=now_ms)
         self._align(members)
 
 
-    def _update_auto_pause(self, members: tuple[GroupWallpaper, ...]) -> bool:
+    def _update_auto_pause(self, members: tuple[GroupWallpaper, ...], *, now_ms: int | None = None) -> bool:
 
         if any(w.screen_id in self._pending for w in members):
             return False
         try:
-            return update_auto_pause(members)
+            if now_ms is None:
+                now_ms = big_ben()
+            if not update_auto_pause(members):
+                return False
+
+            first = members[0]
+            self._update_timeline(
+                tuple(w.screen_id for w in members), first.current_media, first.playback_state.effective_state, now_ms
+            )
+            return True
         except Exception:
             logger.exception("檢查群組自動暫停失敗")
             return False
 
 
-    def _align(self, members: tuple[GroupWallpaper, ...], *, verify: bool = False) -> None:
+    def set_length_trimming(self, enabled: bool, threshold_ms: int) -> None:
+
+        self._trim_enabled = enabled
+        self._trim_threshold_ms = threshold_ms
+        self.refresh_loops()
+
+
+    def refresh_loops(self) -> None:
         """
-        優先使用原有成員中第一個可讀取的進度, 校正時考慮影片循環
+        片長或定位能力變更, 或最近的修剪時間到達
         """
 
-        if len(members) < 2:
-            for member in members:
-                self._joining.pop(member.screen_id, None)
-            return
+        if not self.is_exiting and (self._trim_enabled or self._loops):
+            self._align(())
 
-        positions: dict[str, int] = {}
-        for wallpaper in members:
+
+    def _active_lengths(self) -> dict[str, int]:
+        """
+        依時間紀錄取得在線影片的原始片長, 包含暫停中的影片, 略過等待換片的舊輸出
+        """
+
+        lengths: dict[str, int] = {}
+        for screen_id in self._timelines:
+            wallpaper = self.wallpapers[screen_id]
+            pending = self._pending.get(screen_id)
             if (
-                wallpaper.is_recreating or wallpaper.screen_id in self._pending or
-                wallpaper.is_image() or wallpaper.play_state == "stop"
+                wallpaper.is_exiting or wallpaper.play_state == "stop" or
+                (pending and (pending.reload_media or pending.path != wallpaper.current_media))
             ):
                 continue
             try:
-                position = wallpaper.get_playback_time()
-                if position is not None:
-                    positions[wallpaper.screen_id] = position
+                length = wallpaper.get_playback_length()
+                if length > 0:
+                    lengths[screen_id] = length
             except Exception:
-                logger.exception("取得播放進度失敗 - %s", wallpaper.screen_id)
+                logger.exception("取得影片長度失敗 - %s", screen_id)
+        return lengths
 
-        if len(positions) < 2:
-            return
 
-        reference = next((key for key in positions if key not in self._joining), None)
-        if reference is None:
-            # 原有成員都無法讀取時, 優先使用較早加入的成員
-            reference = next(key for key in self._joining if key in positions)
-        source = self.wallpapers[reference]
-        position = positions[reference]
-        try:
-            length = source.get_playback_length()
-        except Exception:
-            logger.exception("取得影片長度失敗 - %s", reference)
-            return
+    def _update_loops(self, now_ms: int) -> None:
+        """
+        跨群組計算循環長度, 用同一個計時器預約最近的片尾
+        """
 
-        for screen_id, current in positions.items():
-            target = self.wallpapers[screen_id]
-            if target is source or source.current_media != target.current_media:
+        lengths = self._active_lengths() if self._trim_enabled and self._trim_threshold_ms else {}
+        targets = get_loop_lengths(set(lengths.values()), self._trim_threshold_ms)
+        loops: dict[str, _TrimmedLoop] = {}
+        next_deadline = None
+        for screen_id, original in lengths.items():
+            length = targets[original]
+            if length == original:
                 continue
 
-            difference = abs(position - current)
-            if length > 0 and difference <= length:
-                difference = min(difference, length - difference)
+            wallpaper = self.wallpapers[screen_id]
+            timeline = self._timelines[screen_id]
+            deadline = None
+            if wallpaper.is_recreating or screen_id in self._pending:
+                # 重掛可能跨過片尾, 恢復輸出時依最新時間定位
+                self._realign.add(screen_id)
+            elif not wallpaper.is_seekable():
+                continue
+            elif timeline.started_at_ms is not None:
+                # 從累計播放時間推算下一輪, 不累積上次計時器的延遲
+                deadline = now_ms + length - timeline.elapsed(now_ms) % length
+                if next_deadline is None or deadline < next_deadline:
+                    next_deadline = deadline
+            loops[screen_id] = _TrimmedLoop(length, deadline)
 
-            if difference <= self._sync_tolerance_ms:
-                self._joining.pop(screen_id, None)
+        # 其他事件也可能比計時器先處理到期的影片, 不可直接跳過這次循環
+        self._realign.update(self._loops.keys() - loops.keys())
+        due: set[tuple[int, PlaybackTimeline]] = set()
+        for screen_id, loop in loops.items():
+            old = self._loops.get(screen_id)
+            if old is None or old.length_ms != loop.length_ms:
+                self._realign.add(screen_id)
+            elif old.deadline_ms is not None and old.deadline_ms <= now_ms:
+                self._realign.add(screen_id)
+                if loop.deadline_ms is not None:
+                    due.add((loop.length_ms, self._timelines[screen_id]))
+        if due:
+            # 最短片自然循環也會累積延遲, 同一起點的影片在這次片頭一起校正
+            for screen_id, length in lengths.items():
+                if (length, self._timelines[screen_id]) in due:
+                    self._realign.add(screen_id)
+        self._loops = loops
+
+        if next_deadline is None:
+            self._loop_timer.stop()
+        else:
+            self._loop_timer.start(max(1, min(2**31 - 1, next_deadline - big_ben())))
+
+
+    def _align(self, members: tuple[GroupWallpaper, ...], *, verify_only: bool = False) -> None:
+        """
+        依累計播放時間與各自的循環長度校正, 不需要其他播放器提供進度
+        """
+
+        now_ms = big_ben()
+        if not verify_only and (self._trim_enabled or self._loops):
+            self._update_loops(now_ms)
+        if self._realign:
+            members += tuple(w for key, w in self.wallpapers.items() if key in self._realign and w not in members)
+
+        for wallpaper in members:
+            screen_id = wallpaper.screen_id
+            force = screen_id in self._realign
+            verify_after = self._verify_after.get(screen_id)
+            if force:
+                self._verify_after.pop(screen_id, None)
+            elif verify_after is not None:
+                if now_ms < verify_after:
+                    continue
+                self._verify_after.pop(screen_id)
+            elif verify_only:
+                continue
+
+            timeline = self._timelines.get(screen_id)
+            if (
+                timeline is None or wallpaper.is_recreating or wallpaper.is_exiting or screen_id in self._pending or
+                wallpaper.is_image() or wallpaper.play_state == "stop"
+            ):
                 continue
 
             try:
-                if target.seek_time(position) and screen_id in self._joining:
-                    self._joining[screen_id] = not verify
+                current = wallpaper.get_playback_time()
+                loop = self._loops.get(screen_id)
+                length = loop.length_ms if loop else wallpaper.get_playback_length()
+                if current is None or length <= 0:
+                    if length <= 0:
+                        self._realign.discard(screen_id)
+                    # 尚未取得片長或進度時, 就緒通知可立即補查
+                    if not verify_only:
+                        self._verify_after[screen_id] = now_ms
+                    continue
+
+                self._realign.discard(screen_id)
+                expected = timeline.elapsed(now_ms) % length
+                # 被修剪的片尾不能當成片頭, 提前循環與片長變更也不套用容許誤差
+                if not force and (loop is None or current < length):
+                    difference = abs(expected - current) % length
+                    if min(difference, length - difference) <= self._sync_tolerance_ms:
+                        continue
+
+                # 剛載入時 VLC 可能暫時無法定位, 不論是否接受要求都只補查一次
+                wallpaper.seek_time(expected)
+                if not verify_only or force:
+                    self._verify_after[screen_id] = big_ben() + VERIFY_DELAY_MS
             except Exception:
-                logger.exception("校正播放進度失敗 - %s", target.screen_id)
+                logger.exception("校正播放進度失敗 - %s", screen_id)
 
 
     def check_auto_pause(self, wallpaper: GroupWallpaper, *, from_timer: bool = False) -> bool:
@@ -562,17 +721,11 @@ class ScreenGroupController:
         if not members or (from_timer and members[0] is not wallpaper):
             return True
 
-        verify = from_timer and any(self._joining.get(w.screen_id) for w in members)
-        if verify:
-            for member in members:
-                if member.screen_id in self._joining:
-                    self._joining[member.screen_id] = False
-
         if self._update_auto_pause(members):
             logger.info("自動暫停 - %s", members[0].play_state)
             self._align(members)
-        elif verify:
-            self._align(members, verify=True)
+        elif from_timer and self._verify_after:
+            self._align(members, verify_only=True)
 
         return True
 
@@ -580,6 +733,10 @@ class ScreenGroupController:
     def shutdown(self) -> None:
 
         self.is_exiting = True
+        self._loop_timer.stop()
+        self._loops.clear()
+        self._realign.clear()
         self.config_store.media.save()
         self._pending.clear()
-        self._joining.clear()
+        self._timelines.clear()
+        self._verify_after.clear()

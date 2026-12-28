@@ -1,15 +1,64 @@
 """
-播放意圖與自動暫停狀態
+播放時間, 播放意圖與自動暫停狀態
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+import time
 from typing import Literal, Protocol
 
 
 PlaybackCommand = Literal["play", "pause", "stop"]
 AutoPauseReason = Literal["screen_off", "battery", "fullscreen"]
+
+
+def big_ben() -> int:
+    """
+    大笨鐘, 所有播放器共用的時間標準(ms)
+    """
+
+    return time.monotonic_ns() // 1_000_000
+
+
+def get_loop_lengths(lengths: set[int], threshold_ms: int) -> dict[int, int]:
+    """
+    比較相鄰的原始片長, 連續小於門檻的影片使用其中最短的片長
+    """
+
+    result = {}
+    previous = None
+    shortest = 0
+    for length in sorted(lengths):
+        if previous is None or length - previous >= threshold_ms:
+            shortest = length
+        result[length] = shortest
+        previous = length
+
+    return result
+
+
+@dataclass(frozen=True)
+class PlaybackTimeline:
+    """
+    累計實際要求播放的時間, 影片循環時不歸零
+    """
+
+    elapsed_ms: int = 0
+    started_at_ms: int | None = None
+
+    def elapsed(self, now_ms: int) -> int:
+
+        if self.started_at_ms is None:
+            return self.elapsed_ms
+        return self.elapsed_ms + now_ms - self.started_at_ms
+
+
+    def set_playing(self, playing: bool, now_ms: int) -> "PlaybackTimeline":
+
+        if playing == (self.started_at_ms is not None):
+            return self
+        return PlaybackTimeline(self.elapsed(now_ms), now_ms if playing else None)
 
 
 @dataclass(frozen=True)

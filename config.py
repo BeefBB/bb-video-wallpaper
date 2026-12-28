@@ -21,8 +21,12 @@ from thumbnails import get_ray_mode
 logger = logging.getLogger(__name__)
 
 
+# QTimer 與 QPropertyAnimation 的毫秒參數使用 32 位元有號整數
+QT_INT_MAX = 2**31 - 1
+
 CONFIG_DEFAULTS = {
     "restorePlaybackState": True,
+    "trimSmallLengthDifferences": False,
     "autoPauseIfFullscreen": True,
     "autoPauseIfScreenOff": True,
     "autoPauseIfOnBattery": False,
@@ -38,12 +42,14 @@ CONFIG_KEY_ORDER = (
     "backgroundColor",
     # 螢幕群組
     "screenGroups",
-    "followSyncIntervalMs",
-    "followSyncToleranceMs",
     # 播放
     "hardwareDecoding",
     "restorePlaybackState",
     "screenPlaybackStates",
+    "playbackSyncIntervalMs",
+    "playbackSyncToleranceMs",
+    "trimSmallLengthDifferences",
+    "lengthTrimThresholdMs",
     # 自動暫停
     "autoPauseIfFullscreen",
     "fullscreenDetectionDelayMs",
@@ -62,7 +68,11 @@ CONFIG_KEY_ORDER = (
     # 匯入
     "maxBatchImportKiB",
 )
-CONFIG_KEYS = set(CONFIG_KEY_ORDER)
+SYNC_KEY_RENAMES = {
+    "followSyncIntervalMs": "playbackSyncIntervalMs",
+    "followSyncToleranceMs": "playbackSyncToleranceMs",
+}
+CONFIG_KEYS = set(CONFIG_KEY_ORDER) | set(SYNC_KEY_RENAMES)
 
 SUPPORTED_LANGUAGES = {
     "繁體中文": "zh-TW",
@@ -303,6 +313,9 @@ class ConfigStore:
         # 舊版的單向跟隨關係無法代表使用者同意雙向控制
         config.pop("screenFollows", None)
         config.pop("followRestoreDelayMs", None)
+        for old_key, new_key in SYNC_KEY_RENAMES.items():
+            if old_key in config:
+                config.setdefault(new_key, config.pop(old_key))
 
         # 開關選項, 使用布林值
         for key, default in CONFIG_DEFAULTS.items():
@@ -349,22 +362,27 @@ class ConfigStore:
 
         # 整數設定, 各自限制範圍
         for key, default, minimum, maximum in (
-            ("mediaPageSize", 30, 10, 300),
-            ("previewDelayMs", 1000, 0, 10000),
-            ("previewResetDelayMs", 2000, 0, 10000),
-            ("previewAnimationDurationMs", 140, 0, 10000),
-            ("fullscreenDetectionDelayMs", 10000, 0, 60000),
-            ("autoPauseCheckIntervalMs", 500, 100, 10000),
-            ("followSyncIntervalMs", 60000, 1000, 600000),
-            ("followSyncToleranceMs", 500, 0, 10000),
+            ("mediaPageSize", 30, 1, 300),
+            ("previewDelayMs", 1000, 0, QT_INT_MAX),
+            ("previewResetDelayMs", 2000, 0, QT_INT_MAX),
+            ("previewAnimationDurationMs", 140, 0, QT_INT_MAX),
+            ("fullscreenDetectionDelayMs", 10000, 0, QT_INT_MAX),
+            ("autoPauseCheckIntervalMs", 500, 100, QT_INT_MAX),
+            ("playbackSyncIntervalMs", 60000, 1000, QT_INT_MAX),
+            ("playbackSyncToleranceMs", 250, 0, None),
+            ("lengthTrimThresholdMs", 800, 0, None),
         ):
             value = config.get(key, default)
             if type(value) is not int:
                 report("設定欄位 %s 無效, 使用預設值", key)
                 value = default
-            elif not minimum <= value <= maximum:
-                report("設定欄位 %s 超出 %s 到 %s, 已限制範圍", key, minimum, maximum)
-            config[key] = max(minimum, min(maximum, value))
+            elif value < minimum:
+                report("設定欄位 %s 低於 %s, 已限制範圍", key, minimum)
+                value = minimum
+            elif maximum is not None and value > maximum:
+                report("設定欄位 %s 超過 %s, 已限制範圍", key, maximum)
+                value = maximum
+            config[key] = value
 
         # 多選匯入總大小上限, 使用正整數 KiB
         max_batch_import_kib = config.get("maxBatchImportKiB", 30 * 1024 * 1024)

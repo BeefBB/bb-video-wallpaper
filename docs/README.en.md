@@ -200,21 +200,23 @@ Wallpaper for each monitor | "screenWallpapers" | {}
 Media scaling modes | "scalingMode" | {}, uses fill when no setting exists
 Media background colors | "backgroundColor" | {}, automatically calculated and saved in Fit mode
 Monitor groups | "screenGroups" | {}
-Periodic synchronization interval for grouped monitors | "followSyncIntervalMs" | 60000 ms, 1000-600000
-Playback synchronization tolerance for grouped monitors | "followSyncToleranceMs" | 500 ms, 0-10000
 Hardware decoding | "hardwareDecoding" | any (automatic), options: any, d3d11va, dxva2, none
 Restore playback state after restart | "restorePlaybackState" | true
 Manual playback state for each monitor | "screenPlaybackStates" | {}, one of play, pause, or stop per monitor
+Playback position check interval | "playbackSyncIntervalMs" | 60000 ms, 1000-2147483647
+Allowed drift from each video's expected position | "playbackSyncToleranceMs" | 250 ms, nonnegative integer, no upper limit
+Trim Small Length Differences | "trimSmallLengthDifferences" | false
+Threshold for trimming adjacent video lengths | "lengthTrimThresholdMs" | 800 ms, nonnegative integer, no upper limit
 Automatically pause when a window is maximized | "autoPauseIfFullscreen" | true
-Delay before detecting maximized windows on startup | "fullscreenDetectionDelayMs" | 10000 ms, 0-60000
+Delay before detecting maximized windows on startup | "fullscreenDetectionDelayMs" | 10000 ms, 0-2147483647
 Automatically pause when the screen is off | "autoPauseIfScreenOff" | true
 Automatically pause when on battery | "autoPauseIfOnBattery" | false
-Automatic pause check interval | "autoPauseCheckIntervalMs" | 500 ms, 100-10000
+Automatic pause check interval | "autoPauseCheckIntervalMs" | 500 ms, 100-2147483647
 Preview size | "previewSize" | 3 (Normal), 0 disables previews, 1-5 maps to 100-500 px
-Delay before showing the first preview | "previewDelayMs" | 1000 ms, 0-10000
-Delay before leaving preview mode after moving away | "previewResetDelayMs" | 2000 ms, 0-10000
-Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-10000
-Items per page | "mediaPageSize" | 30 items, 10-300
+Delay before showing the first preview | "previewDelayMs" | 1000 ms, 0-2147483647
+Delay before leaving preview mode after moving away | "previewResetDelayMs" | 2000 ms, 0-2147483647
+Preview animation duration | "previewAnimationDurationMs" | 140 ms, 0-2147483647
+Items per page | "mediaPageSize" | 30 items, 1-300
 Number of recent entries to display | "recentDisplayCount" | 6 entries, 0-20
 Recently used media | "recentVideo" | [], 0-20 entries
 Total size limit for multiple selections | "maxBatchImportKiB" | 31457280 KiB (30 GiB), positive integer

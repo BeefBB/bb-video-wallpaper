@@ -89,6 +89,7 @@
   "auto_pause_fullscreen": "ウィンドウを最大化したとき",
   "auto_pause_screen_off": "画面がオフのとき",
   "auto_pause_battery": "バッテリー駆動時",
+  "trim_small_length_differences": "動画の長さのわずかな差を切り詰める",
   "font_size": "文字サイズ",
   "preview_size": "プレビューサイズ",
   "preview_disabled": "プレビューを無効化",

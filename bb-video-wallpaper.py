@@ -22,7 +22,7 @@ import bb_video_display
 from config import ConfigStore, SUPPORTED_LANGUAGES, get_scaling_mode
 from media_import import MediaImportCancelled, check_import_cancelled, import_media
 from media_preview import MediaPreviewController, MediaPreviewMenu
-from playback import AutoPauseReason, PlaybackState, update_auto_pause
+from playback import AutoPauseReason, PlaybackState, big_ben, update_auto_pause
 from screen_groups import AutoPauseHandler, ScreenGroupController, ScreenGroups
 from thumbnails import (
     SUPPORTED_VIDEO_EXTENSIONS,
@@ -423,7 +423,7 @@ class DesktopEventWindow(QWidget):
 
     def nativeEvent(self, eventType: QByteArray | bytes | bytearray | memoryview, message: int) -> tuple[bool, int]:
 
-        if self.taskbar_created_message and eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
+        if self.taskbar_created_message and eventType == b"windows_generic_MSG":
             msg = wintypes.MSG.from_address(int(message))
 
             if msg.message == self.taskbar_created_message:
@@ -446,7 +446,7 @@ class Wallpaper(QWidget):
     reattach_finished = Signal()
 
 
-    def __init__(self, config: dict, target_screen: QScreen | None = None) -> None:
+    def __init__(self, config: dict, target_screen: QScreen) -> None:
         """
         初始化指定螢幕的桌布, 失敗時釋放已建立的資源
         """
@@ -470,17 +470,12 @@ class Wallpaper(QWidget):
             raise
 
 
-    def _initialize(self, config: dict, target_screen: QScreen | None) -> None:
+    def _initialize(self, config: dict, target_screen: QScreen) -> None:
         """
         建立桌布資源
         """
 
         # 目標螢幕(這個桌布將掛載到的螢幕), 重掛時保留同一個目標
-        # 未指定時使用建立當下的主螢幕
-        if target_screen is None:
-            target_screen = QApplication.primaryScreen()
-            if target_screen is None:
-                raise RuntimeError("找不到可用的目標螢幕")
         self.target_screen = target_screen
         self.target_screen.geometryChanged.connect(self.on_screen_changed)
 
@@ -564,7 +559,7 @@ class Wallpaper(QWidget):
         收到螢幕電源通知時更新自動暫停狀態, 視窗銷毀時安排重掛
         """
 
-        if eventType in (b"windows_generic_MSG", "windows_generic_MSG"):
+        if eventType == b"windows_generic_MSG":
 
             # 解析 MSG 結構
             msg = wintypes.MSG.from_address(int(message))
@@ -683,6 +678,11 @@ class Wallpaper(QWidget):
         """
 
         return self.instance_video.get_length()
+
+
+    def is_seekable(self) -> bool:
+
+        return self.instance_video.is_seekable()
 
 
     def seek_time(self, position: int) -> bool:
@@ -1128,7 +1128,9 @@ class Tray:
         self.groups = ScreenGroups(config["screenGroups"])
         self.group_controller = ScreenGroupController(
             self.wallpapers, config_store, self.groups,
-            sync_tolerance_ms=config["followSyncToleranceMs"],
+            sync_tolerance_ms=config["playbackSyncToleranceMs"],
+            trim_enabled=config["trimSmallLengthDifferences"],
+            trim_threshold_ms=config["lengthTrimThresholdMs"],
         )
 
         self.menu = menu = QMenu()
@@ -1281,6 +1283,17 @@ class Tray:
 
         self.options_menu.addSeparator()
 
+        self.trim_action = self.options_menu.addAction(tr("trim_small_length_differences"))
+        self.trim_action.setCheckable(True)
+        self.trim_action.setChecked(config["trimSmallLengthDifferences"])
+        self.trim_action.triggered.connect(
+            lambda checked: self.trim_action.setChecked(
+                checked if self.set_playback_option("trimSmallLengthDifferences", checked) else not checked
+            )
+        )
+
+        self.options_menu.addSeparator()
+
         self.options_language_menu = self.options_menu.addMenu(tr("language"))
         self.options_language_menu.aboutToShow.connect(self.refresh_language_menu)
 
@@ -1356,15 +1369,16 @@ class Tray:
             else None
         )
 
-        self.group_sync_timer = QTimer(menu)
-        self.group_sync_timer.timeout.connect(self.group_controller.synchronize)
-        self.group_sync_timer.start(config["followSyncIntervalMs"])
+        self.playback_sync_timer = QTimer(menu)
+        self.playback_sync_timer.timeout.connect(self.group_controller.synchronize)
+        self.playback_sync_timer.start(config["playbackSyncIntervalMs"])
 
         self.app.screenAdded.connect(self.add_screen)
         self.app.screenRemoved.connect(self.remove_screen)
 
+        startup_ms = big_ben()
         for screen in self.app.screens():
-            self.add_screen(screen, refresh=False)
+            self.add_screen(screen, startup_ms=startup_ms)
 
         self.group_controller.synchronize()
         self.request_backgrounds()
@@ -1372,7 +1386,7 @@ class Tray:
         self.tray.show()
 
 
-    def add_screen(self, screen: QScreen, *, refresh: bool = True) -> None:
+    def add_screen(self, screen: QScreen, *, startup_ms: int | None = None) -> None:
         """
         為新螢幕建立桌布
         """
@@ -1398,18 +1412,17 @@ class Tray:
         wallpaper.reattach_finished.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         screen.logicalDotsPerInchChanged.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
 
-        wallpaper.playback_started.connect(
-            lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection
+        for signal in (wallpaper.playback_started, wallpaper.reattach_finished):
+            signal.connect(lambda: self.group_controller.on_ready(wallpaper), Qt.ConnectionType.QueuedConnection)
+        wallpaper.instance_video.playback_info_changed.connect(
+            self.group_controller.refresh_loops, Qt.ConnectionType.QueuedConnection
         )
-        wallpaper.reattach_finished.connect(
-            lambda: self.group_controller.on_ready(wallpaper, reattached=True), Qt.ConnectionType.QueuedConnection
-        )
-        self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup=not refresh)
+        self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup_ms=startup_ms)
         wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
         wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
         wallpaper.show()
 
-        if refresh:
+        if startup_ms is None:
             config_store.media.save()
             self.request_backgrounds()
             self.rebuild_screen_menus()
@@ -1587,17 +1600,25 @@ class Tray:
 
         multiple = screen_id is None and len(wallpapers) > 1
 
-        has_video = any(
-            w.current_media and w.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS
-            for w in wallpapers
-        )
+        enabled = {
+            "play": any(w.current_media is not None for w in wallpapers),
+            "pause": any(
+                w.current_media is not None and w.current_media.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS and
+                w.playback_state.requested_state != "stop"
+                for w in wallpapers
+            ),
+            "stop": bool(wallpapers),
+        }
 
-        actions = self.playback_actions if actions is None else actions
+        if actions is None:
+            actions = self.playback_actions
+            self.play_all_from_start_action.setEnabled(enabled["play"])
+
         for action, state in actions:
             action.setText(tr(f"all_{state}" if multiple else state))
             action.setCheckable(not multiple)
             action.setChecked(bool(not multiple and wallpaper and wallpaper.play_state == state))
-            action.setEnabled(bool(has_video if state == "pause" else wallpapers))
+            action.setEnabled(enabled[state])
 
 
     def get_wallpapers(self, screen_id: str | None = None) -> tuple[Wallpaper, ...]:
@@ -2392,7 +2413,9 @@ class Tray:
         if not config_store.save(config):
             return False
 
-        if attribute is not None:
+        if config_key == "trimSmallLengthDifferences":
+            self.group_controller.set_length_trimming(checked, config["lengthTrimThresholdMs"])
+        elif attribute is not None:
             for wallpaper in self.get_wallpapers():
                 setattr(wallpaper, attribute, checked)
             self.group_controller.synchronize()
@@ -2511,7 +2534,7 @@ class Tray:
 
         self.is_exiting = True
         self.image_cache_clear_thread.requestInterruption()
-        self.group_sync_timer.stop()
+        self.playback_sync_timer.stop()
         self.group_controller.shutdown()
         self.wait_for_import()
 
