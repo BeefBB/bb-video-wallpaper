@@ -2291,7 +2291,8 @@ class Tray:
             if not worker.cancelled and worker.destination is not None:
                 config = self.select_media(worker.destination, screen_ids, imported=True)
 
-            self.refresh_media_menu(config)
+            if self.media_menu.isVisible():
+                self.refresh_media_menu(config)
 
         if worker.error:
             self.tray.showMessage(
