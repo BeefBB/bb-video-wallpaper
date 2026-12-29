@@ -199,7 +199,6 @@ class ConfigStore:
             return config
 
         pending = [(text, original_error)]
-        seen = {text}
         repaired = {}
         tokens = r'"(?:\\.|[^"\\])*"|[^"\s,:{}\[\]]+'
         original_tokens = re.findall(tokens, text)
@@ -209,9 +208,6 @@ class ConfigStore:
 
             for source, error in pending:
                 for candidate in _punctuation_candidates(source, error.pos):
-                    if candidate in seen:
-                        continue
-                    seen.add(candidate)
 
                     try:
                         config = json.loads(candidate, object_pairs_hook=unique_object)
