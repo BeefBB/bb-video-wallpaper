@@ -946,6 +946,7 @@ class Instance(QObject):
             return
 
         if kind == "EncounteredError":
+            logger.error("無法播放影片 - %s", self.current_media)
             self._playback_failed(f"無法播放影片: {self.current_media}")
             return
 
