@@ -204,7 +204,6 @@ class ConfigStore:
         tokens = r'"(?:\\.|[^"\\])*"|[^"\s,:{}\[\]]+'
         original_tokens = re.findall(tokens, text)
 
-        # 搜尋完兩層候選再評分, 讓異常較少的兩次修改也能被選中
         for count in range(1, 3):
             next_pending = []
 
@@ -236,6 +235,10 @@ class ConfigStore:
                     if key not in repaired:
                         _, issues = self.validate(config, log_issues=False)
                         repaired[key] = ((len(issues), count), config)
+
+            # 第一輪沒有零異常的結果時, 再嘗試修改兩個標點
+            if count == 1 and any(score == (0, 1) for score, _ in repaired.values()):
+                break
 
             pending = next_pending
 
