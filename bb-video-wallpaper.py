@@ -232,14 +232,12 @@ def get_media() -> list[Path]:
     從 MEDIA_DIR 取得媒體
     """
 
-    return [
-        p
-        for p in sorted(MEDIA_DIR.rglob("*"), key=lambda p: p.relative_to(MEDIA_DIR).as_posix().casefold())
-        if (
-            p.is_file() and
-            p.suffix.lower() in SUPPORTED_MEDIA_EXTENSIONS
-        )
-    ]
+    media = (
+        p for p in MEDIA_DIR.rglob("*")
+        if p.suffix.lower() in SUPPORTED_MEDIA_EXTENSIONS and p.is_file()
+    )
+
+    return sorted(media, key=lambda p: p.relative_to(MEDIA_DIR).as_posix().casefold())
 
 
 def shorten_media_name(name: str) -> str:
@@ -2159,6 +2157,8 @@ class Tray:
 
         if self.group_controller.select_media(media_path, screen_ids, config, self.report_media_error):
             if not imported:
+                # 手動切換桌布時沒有動 import_targets, 所以匯入完成後仍會被自動套用覆蓋, 刻意的, 不是錯誤
+                # (仔細想想這樣比較好)
                 config_store.media.use_recent(media_path)
             logger.info("選擇桌布 - 播放")
 
