@@ -1706,7 +1706,12 @@ class Tray:
         """
 
         wallpaper = self.wallpapers.get(screen_id) if screen_id is not None else None
-        scaling_menu = menu.addMenu(tr("scaling_mode"))
+        title = tr("scaling_mode")
+        if wallpaper and wallpaper.current_media:
+            mode_text = tr(f"scaling_{wallpaper.scaling_mode}")
+            title += f" - {mode_text}"
+
+        scaling_menu = menu.addMenu(title)
         scaling_menu.setEnabled(bool(wallpaper and wallpaper.current_media))
         group = QActionGroup(scaling_menu)
 

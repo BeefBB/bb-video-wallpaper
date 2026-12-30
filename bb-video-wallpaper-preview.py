@@ -92,7 +92,10 @@ def add_previews(
             else:
                 label = item
                 if label in submenus:
-                    action = preview.addMenu(text.get(label, label)).menuAction()
+                    submenu_title = text.get(label, label)
+                    if label == "scaling_mode":
+                        submenu_title += f' - {text["scaling_fit"]}'
+                    action = preview.addMenu(submenu_title).menuAction()
                     if label == "monitor_group":
                         action.setCheckable(True)
                         action.setChecked(grouped)
