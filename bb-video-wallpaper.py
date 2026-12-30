@@ -114,6 +114,19 @@ def initialize_paths() -> None:
     LOG_DIR.mkdir(exist_ok=True)
 
 
+def read_version() -> str:
+    """
+    讀取程式版本號, 讀取失敗時回傳空字串
+    """
+
+    try:
+        with Path(__file__).with_name("version.txt").open(encoding="utf-8") as version_file:
+            return version_file.readline().strip()
+
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
 def initialize_logging() -> None:
     """
     初始化日誌
@@ -1347,17 +1360,11 @@ class Tray:
         reset_action.triggered.connect(self.reset_defaults)
         reset_menu.addAction(reset_action)
 
-        try:
-            with Path(__file__).with_name("version.txt").open(encoding="utf-8") as version_file:
-                version = version_file.readline().strip()
-
-            if version:
-                self.advanced_menu.addSeparator()
-                version_action = self.advanced_menu.addAction(f"v{version}")
-                version_action.setEnabled(False)
-
-        except Exception:
-            pass
+        version = read_version()
+        if version:
+            self.advanced_menu.addSeparator()
+            version_action = self.advanced_menu.addAction(f"v{version}")
+            version_action.setEnabled(False)
         # ################
 
         self.tray.setContextMenu(menu)
@@ -2609,6 +2616,8 @@ def main() -> int:
         return 0
 
     initialize_logging()
+    version = read_version()
+    logger.info("程式啟動 - %s", f"v{version}" if version else "版本未知")
 
     for directory in (SINGLE_IMPORT_DIR, THUMBNAIL_DIR, THUMBNAIL_DIR.parent / "backgrounds"):
         cleanup_temp_files(directory)
