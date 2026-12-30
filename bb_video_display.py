@@ -630,7 +630,7 @@ class Instance(QObject):
 
         import vlc
 
-        instance = vlc.Instance("--no-video-title-show", "--input-repeat=65535", "--no-audio")
+        instance = vlc.Instance("--no-video-title-show", "--input-repeat=65535", "--no-audio", "--no-disable-screensaver")
         if instance is None:
             raise RuntimeError("無法建立 VLC 實例")
 
