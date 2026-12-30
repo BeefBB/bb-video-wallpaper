@@ -15,9 +15,17 @@ if not exist ".venv" (
 echo.
 echo [2/6] Building with PyInstaller...
 
+.venv\Scripts\python.exe create-version-info.py
+if errorlevel 1 (
+    echo Failed to create EXE version information.
+    pause
+    exit /b 1
+)
+
 .venv\Scripts\pyinstaller.exe --noconfirm --onedir --noconsole --uac-admin ^
  --icon=icon/bb-video-wallpaper.ico ^
  --name="BB Video Wallpaper" ^
+ --version-file="build\version-info.txt" ^
  --add-data "icon;icon" ^
  --add-data "version.txt:." ^
  bb-video-wallpaper.py

@@ -17,12 +17,14 @@ hardware_decoding 接受 any, d3d11va, dxva2, none, 預設 any
 process_events=True 允許在等待 VLC 停止時處理 Qt 事件
 """
 
+from collections import deque
 from collections.abc import Callable
 import ctypes
 from ctypes import wintypes
 import logging
 from pathlib import Path
 import threading
+import time
 from typing import TYPE_CHECKING
 import weakref
 
@@ -293,6 +295,7 @@ class Instance(QObject):
         self._stop_thread: _StopThread | None = None
         self._closing = False
         self._generation = 0
+        self._recent_ends: deque[float] = deque(maxlen=3)
 
         self._state = "stop"
         self._visible = False
@@ -326,18 +329,15 @@ class Instance(QObject):
             self._layout()
             return
 
-        position = self._pending_time
-        if position is None and self._player is not None and self._state != "stop":
-            # 輸出失效時 VLC 可能已離開 Playing/Paused, 仍保留最後可取得的進度
-            current = self._player.get_time()
-            position = current if current > 0 else None
-
-        # 停止或釋放視窗失敗時, 下次重試仍使用原先的進度
-        self._pending_time = position
         needs_stop = self._stop_thread is not None
         if not needs_stop and self._player is not None:
             import vlc
-            needs_stop = self._player.get_state() not in (vlc.State.Stopped, vlc.State.NothingSpecial)  # type: ignore
+            state = self._player.get_state()
+            needs_stop = state not in (vlc.State.Stopped, vlc.State.NothingSpecial)  # type: ignore
+            # 重掛時保留最後可取得的進度, 已播完則由片頭接續
+            if self._pending_time is None and self._state != "stop" and state != vlc.State.Ended:  # type: ignore
+                current = self._player.get_time()
+                self._pending_time = current if current > 0 else None
 
         if needs_stop:
             if not self._stop_player(process_events=process_events):
@@ -396,6 +396,7 @@ class Instance(QObject):
             self._media.release()
         self._media = media
         self.current_media = source
+        self._recent_ends.clear()
         self._pending_time = None
         self._length_ms = 0
         self._video_size = None
@@ -564,6 +565,7 @@ class Instance(QObject):
         """
 
         self._state = "stop"
+        self._recent_ends.clear()
         self._pending_time = None
         self._length_ms = 0
         self.hide()
@@ -699,7 +701,9 @@ class Instance(QObject):
 
         self._detach_events()
 
-        for name in ("Playing", "Vout", "SeekableChanged", "LengthChanged", "ESSelected", "EncounteredError"):
+        for name in (
+            "Playing", "Vout", "SeekableChanged", "LengthChanged", "ESSelected", "EndReached", "EncounteredError"
+        ):
             event_type = getattr(vlc.EventType, f"MediaPlayer{name}")
             self._events.event_attach(
                 event_type,
@@ -920,6 +924,14 @@ class Instance(QObject):
         win32gui.ShowWindow(window.video_hwnd, win32con.SW_SHOWNOACTIVATE if show_video else win32con.SW_HIDE)
 
 
+    def _playback_failed(self, message: str) -> None:
+
+        if self._state != "stop":
+            self.stop()
+        self.playback_info_changed.emit()
+        self.error.emit(message)
+
+
     @Slot(int, str)
     def _on_player_event(self, generation: int, kind: str) -> None:
         """
@@ -934,10 +946,31 @@ class Instance(QObject):
             return
 
         if kind == "EncounteredError":
-            path = self.current_media
-            self.stop()
-            self.playback_info_changed.emit()
-            self.error.emit(f"無法播放影片: {path}")
+            logger.error("無法播放影片 - %s", self.current_media)
+            self._playback_failed(f"無法播放影片: {self.current_media}")
+            return
+
+        if kind == "EndReached":
+            if self._closing or self._stop_thread is not None or not self._hwnd or self._media is None:
+                return
+
+            # 正常耗盡 VLC 的 65535 次重播需很長時間, 避免異常影片反覆重啟
+            now = time.monotonic()
+            self._recent_ends.append(now)
+            if len(self._recent_ends) == self._recent_ends.maxlen and now - self._recent_ends[0] < 10:
+                logger.error("影片反覆提前結束 - %s", self.current_media)
+                self._playback_failed(f"影片反覆提前結束: {self.current_media}")
+                return
+
+            try:
+                # 保留播放或暫停意圖, 只重啟本次輸出
+                if self._window is not None and not win32gui.IsWindow(self._window.video_hwnd):
+                    self.set_hwnd(self._hwnd)
+                elif self._stop_player():
+                    self._start_player()
+            except Exception:
+                logger.exception("接續播放影片失敗 - %s", self.current_media)
+                self._playback_failed(f"無法接續播放影片: {self.current_media}")
             return
 
         if kind == "LengthChanged":
