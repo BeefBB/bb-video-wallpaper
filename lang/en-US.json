@@ -2,6 +2,7 @@
   "app_name": "BB Video Wallpaper",
   "language": "Language (Will Restart Automatically)",
   "play": "Play",
+  "play_auto_paused": "Play (Auto-Paused)",
   "all_play": "Play All",
   "pause": "Pause",
   "all_pause": "Pause All",

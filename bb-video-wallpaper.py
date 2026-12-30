@@ -1601,9 +1601,8 @@ class Tray:
         """
 
         wallpapers = self.get_wallpapers(screen_id)
-        wallpaper = wallpapers[0] if wallpapers else None
-
         multiple = screen_id is None and len(wallpapers) > 1
+        playback = wallpapers[0].playback_state if len(wallpapers) == 1 else None
 
         enabled = {
             "play": any(w.current_media is not None for w in wallpapers),
@@ -1620,9 +1619,13 @@ class Tray:
             self.play_all_from_start_action.setEnabled(enabled["play"])
 
         for action, state in actions:
-            action.setText(tr(f"all_{state}" if multiple else state))
+            text_key = f"all_{state}" if multiple else state
+            if state == "play" and playback and playback.auto_pause_reasons:
+                text_key = "play_auto_paused"
+
+            action.setText(tr(text_key))
             action.setCheckable(not multiple)
-            action.setChecked(bool(not multiple and wallpaper and wallpaper.play_state == state))
+            action.setChecked(bool(playback and playback.requested_state == state))
             action.setEnabled(enabled[state])
 
 

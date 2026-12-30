@@ -2,6 +2,7 @@
   "app_name": "BB 视频壁纸",
   "language": "语言 (将自动重启)",
   "play": "播放",
+  "play_auto_paused": "播放 (自动暂停中)",
   "all_play": "全部播放",
   "pause": "暂停",
   "all_pause": "全部暂停",

@@ -2,6 +2,7 @@
   "app_name": "BB 影片桌布",
   "language": "語言 (將自動重啟)",
   "play": "播放",
+  "play_auto_paused": "播放 (自動暫停中)",
   "all_play": "全部播放",
   "pause": "暫停",
   "all_pause": "全部暫停",

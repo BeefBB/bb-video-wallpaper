@@ -2,6 +2,7 @@
   "app_name": "BB 動画壁紙",
   "language": "言語 (自動で再起動します)",
   "play": "再生",
+  "play_auto_paused": "再生 (自動一時停止中)",
   "all_play": "すべて再生",
   "pause": "一時停止",
   "all_pause": "すべて一時停止",
