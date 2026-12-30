@@ -2091,7 +2091,11 @@ class Tray:
             return
 
         page = 0
-        for path in recent:
+        candidates = recent
+        if wallpaper and wallpaper.current_media:
+            candidates = [wallpaper.current_media, *recent]
+
+        for path in candidates:
             try:
                 page = media_files.index(path) // page_size
                 break
