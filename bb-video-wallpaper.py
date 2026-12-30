@@ -2638,6 +2638,8 @@ def main() -> int:
         return 1
 
     try:
+        first_launch = not CONFIG_PATH.exists()
+
         # 修復或建立設定檔, 寫入失敗時重試一次
         config = config_store.load(for_update=True)
         for _ in range(2):
@@ -2683,6 +2685,14 @@ def main() -> int:
 
     # 建立系統匣
     tray = Tray(app)
+
+    if first_launch:
+        tray.tray.showMessage(
+            tr("app_name"),
+            tr("first_launch_message").format(add_media=tr("add_media")),
+            QSystemTrayIcon.MessageIcon.Information,
+            5000
+        )
 
     # Qt 主迴圈
     exit_code = app.exec()

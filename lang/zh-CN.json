@@ -104,5 +104,6 @@
   "size_smallest": "极小",
   "startup": "开机自动启动",
   "restore_playback_state": "重新启动后恢复播放状态",
+  "first_launch_message": "程序已在后台运行\n点击系统托盘中的图标, 选择“{add_media}”即可开始使用",
   "already_running_message": "程序已经在后台运行中!!\n请从系统托盘查看"
 }
