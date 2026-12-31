@@ -256,7 +256,7 @@ VLC 桌布播放參數         |                            | 關閉音訊, 不�
 單張影像配置上限         |                            | 512 MiB, 適用於靜態圖片解碼與影片縮圖取幀
 影片資訊解析逾時         |                            | 5 s
 影片畫面擷取逾時         |                            | 10 s
-影片縮圖擷取畫面         |                            | 第一個解碼畫面
+影片縮圖擷取畫面         |                            | 片長 10% 處的畫面, 無法取得片長時使用首幀
 匯入時額外預留空間       | IMPORT_RESERVE_BYTES       | 200 MiB
 最大化偵測邊界容許值     | FULLSCREEN_MARGIN          | 4 px, 以螢幕工作區域判定
 最大化偵測排除視窗標題   | WINDOW_TITLE_BLACKLIST     | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`

@@ -256,7 +256,7 @@ VLC 壁纸播放参数 |  | 关闭音频, 不显示视频标题, 循环播放参
 单张图像内存分配上限 |  | 512 MiB, 适用于静态图片解码与视频缩略图帧提取
 视频信息解析超时 |  | 5 s
 视频画面捕获超时 |  | 10 s
-视频缩略图捕获画面 |  | 第一个解码画面
+视频缩略图捕获画面 |  | 视频时长 10% 处的画面，无法获取时长时使用首帧
 导入时额外预留空间 | IMPORT_RESERVE_BYTES | 200 MiB
 最大化检测边界容许值 | FULLSCREEN_MARGIN | 4 px, 按屏幕工作区域判断
 最大化检测排除的窗口标题 | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`

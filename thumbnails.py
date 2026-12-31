@@ -148,7 +148,7 @@ def fast_hash(path: Path) -> str:
 
     digest = hashlib.sha256()
     # 將縮圖演算法版本納入識別碼計算
-    digest.update(b"thumbnail-v7\0")
+    digest.update(b"thumbnail-v8\0")
 
     with path.open("rb") as file:
 
@@ -252,7 +252,7 @@ def _get_video_frame_sizes(media, cancelled: Callable[[], bool]) -> dict[int, tu
 
 def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
     """
-    使用獨立的靜音 VLC 播放器, 將第一個解碼畫面複製到記憶體, 不建立視窗
+    使用獨立的靜音 VLC 播放器擷取片長 10% 處的畫面, 無法取得片長時從片頭擷取
     """
 
     # 主程式先完成 DLL 設定, 圖片縮圖則不需要載入 VLC
@@ -376,6 +376,10 @@ def _read_video_frame(path: Path, cancelled: Callable[[], bool]) -> QImage:
 
         media = instance.media_new(str(path))
         frame_sizes = _get_video_frame_sizes(media, cancelled)
+
+        duration_ms = media.get_duration()
+        if duration_ms > 0:
+            media.add_option(f":start-time={duration_ms / 1000 * 0.1:.4f}")
 
         if len(frame_sizes) == 1:
             frame_size = next(iter(frame_sizes.values()))

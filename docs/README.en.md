@@ -256,7 +256,7 @@ VLC thumbnail options |  | Hardware decoding (`--avcodec-hw=none`), audio, video
 Image memory allocation limit |  | 512 MiB per image, applied when decoding still images or capturing video frames for thumbnails
 Video metadata parsing timeout |  | 5 s
 Video frame capture timeout |  | 10 s
-Frame used for video thumbnails |  | First decoded frame
+Frame used for video thumbnails |  | Frame at 10% of the video duration, or the first frame if the duration is unavailable
 Additional disk space reserved for imports | IMPORT_RESERVE_BYTES | 200 MiB
 Maximized window detection edge tolerance | FULLSCREEN_MARGIN | 4 px, based on the monitor work area
 Window titles excluded from maximized window detection | WINDOW_TITLE_BLACKLIST | `""`, `default ime`, `msctfime ui`, `windows 輸入體驗`, `搜尋`, `search`, `開始`, `start`, `工作檢視`, `task view`
