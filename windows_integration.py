@@ -419,57 +419,6 @@ def task_exists() -> bool:
     return result.returncode == 0
 
 
-def create_workerw(parent_hwnd) -> int:
-    """
-    手動創建一個 WorkerW 視窗
-    """
-
-    try:
-
-        wc = win32gui.WNDCLASS()
-        wc.hInstance = win32api.GetModuleHandle(None)         # type: ignore
-        wc.lpszClassName = "WorkerW"                          # type: ignore
-        wc.style = win32con.CS_VREDRAW | win32con.CS_HREDRAW  # type: ignore
-        win32gui.RegisterClass(wc)
-
-    except win32gui.error as error:
-        # 只忽略已註冊的類別, 其他錯誤保留給掛載流程記錄
-        if error.winerror != winerror.ERROR_CLASS_ALREADY_EXISTS:
-            raise
-
-    rect = win32gui.GetClientRect(parent_hwnd)
-    width = rect[2] - rect[0]
-    height = rect[3] - rect[1]
-
-    hwnd = win32gui.CreateWindowEx(
-        win32con.WS_EX_LAYERED | win32con.WS_EX_TOOLWINDOW,
-        "WorkerW",
-        "",
-        win32con.WS_CHILD | win32con.WS_VISIBLE | win32con.WS_CLIPSIBLINGS,
-        0, 0, width, height,
-        parent_hwnd,
-        None,
-        win32api.GetModuleHandle(None),
-        None
-    )
-
-    try:
-        # Layered 視窗需要設定 alpha 才會顯示, 保持完全不透明
-        win32gui.SetLayeredWindowAttributes(hwnd, 0, 255, win32con.LWA_ALPHA)
-
-    except Exception:
-
-        try:
-            win32gui.DestroyWindow(hwnd)
-
-        except Exception:
-            logger.exception("清理未完成初始化的 WorkerW 失敗 - hwnd=%#x", hwnd)
-
-        raise
-
-    return hwnd
-
-
 def _log_wallpaper_window(role: str, hwnd: int) -> None:
     """
     記錄掛載相關視窗的結構
@@ -548,15 +497,12 @@ def set_windows_as_wallpaper(hwnd: int) -> None:
 
         if not workerw_old:
 
-            # 新版: 在 Progman 底下找尋或建立 WorkerW
+            # 新版: 在 Progman 底下尋找 WorkerW
             mode = "progman-workerw"
             workerw = win32gui.FindWindowEx(progman, None, "WorkerW", None)
 
             if not workerw:
-
-                mode = "created-workerw"
-                stage = "建立備援 WorkerW"
-                workerw = create_workerw(progman)
+                raise RuntimeError("找不到 WorkerW 視窗")
 
         else:
 
@@ -605,7 +551,7 @@ def set_windows_as_wallpaper(hwnd: int) -> None:
 
         else:
 
-            if not workerw or actual_parent != workerw:
+            if actual_parent != workerw:
                 logger.warning(
                     "桌布掛載父視窗不符, 繼續既有流程 - hwnd=%#x expected=%#x actual=%#x mode=%s",
                     hwnd, workerw, actual_parent, mode
