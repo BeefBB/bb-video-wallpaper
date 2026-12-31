@@ -23,8 +23,6 @@ def draw_cover_image(painter: QPainter, bounds: QRectF, image: QImage) -> None:
         return
 
     source = QRectF(image.rect())
-    crop = QRectF(source)
-    crop.setSize(bounds.size().scaled(source.size(), Qt.AspectRatioMode.KeepAspectRatio))
-    crop.moveCenter(source.center())
+    crop = fit_image_rect(bounds.size(), source)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     painter.drawImage(bounds, image, crop)

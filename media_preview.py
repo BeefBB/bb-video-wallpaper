@@ -309,9 +309,7 @@ class MediaPreviewController(QObject):
 
         if mode == "fill":
             # 直接繪製置中裁切範圍, 避免先放大整張極寬或極高的縮圖
-            scale = max(size.width() / source.width(), size.height() / source.height())
-            width, height = size.width() / scale, size.height() / scale
-            source = QRectF((source.width() - width) / 2, (source.height() - height) / 2, width, height)
+            source = fit_image_rect(bounds.size(), source)
 
         elif mode == "fit":
             destination = fit_image_rect(source.size(), bounds)
