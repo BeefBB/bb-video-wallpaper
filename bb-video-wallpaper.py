@@ -498,7 +498,7 @@ class Wallpaper(QWidget):
         # 重掛用計時器
         self.reattach_timer = QTimer(self)
         self.reattach_timer.setSingleShot(True)
-        self.reattach_timer.timeout.connect(self.reattach_to_desktop)
+        self.reattach_timer.timeout.connect(lambda: self.try_attach(recreate=True))
 
         # 目前播放的媒體檔案
         self.current_media: Path | None = None
@@ -543,9 +543,6 @@ class Wallpaper(QWidget):
         self.instance_video.playback_started.connect(self.playback_started)
         # 圖片顯示物件
         self.instance_image = bb_image_display.Instance()
-
-        # 掛載到桌布
-        self.attach_to_desktop()
 
         # 啟用全螢幕檢測用計時器
         self.fullscreen_detection_timer = QTimer(self)
@@ -744,88 +741,90 @@ class Wallpaper(QWidget):
         self.reattach_timer.start(delay_ms)
 
 
-    def reattach_to_desktop(self) -> None:
+    def _recreate_window(self) -> None:
         """
-        重新建立視窗並掛載桌布
+        銷毀失效的 HWND, 重新向 Windows 申請新的 HWND
+        """
+
+        self._detach_outputs()
+        if self.is_exiting:
+            return
+
+        self.hide()
+        self.destroy(True, True)
+        self.create()
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint |
+            Qt.WindowType.Tool |
+            Qt.WindowType.WindowDoesNotAcceptFocus
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setGeometry(self.target_screen.geometry())
+
+        # 重新掛載前套用目前螢幕方向的縮放設定
+        self.apply_scaling()
+
+
+    def try_attach(self, *, recreate: bool = False) -> bool:
+        """
+        首次掛載沿用已定位的視窗, 重掛時重建視窗並恢復輸出
         """
 
         if self.is_exiting or self.is_recreating:
-            return
+            return False
 
-        # 取消排程
         self.reattach_timer.stop()
         self.is_recreating = True
+        retry = False
 
         try:
 
             # 桌面尚未就緒時只等待, 保留掛載失敗的重試次數
             if not check_desktop_ready():
+                retry = True
+                logger.debug("桌面尚未就緒, 2 秒後再嘗試掛載")
+                return False
 
-                self.is_recreating = False
-                logger.debug("桌面尚未就緒, 2 秒後再嘗試重掛")
-                self.schedule_reattach(2000)
-                return
+            if recreate:
+                logger.info("重新掛載桌布 - 開始")
+                self._recreate_window()
+                if self.is_exiting:
+                    return False
 
-            logger.info("重新掛載桌布 - 開始")
-
-            # 解除輸出時保留模組內的播放意圖與進度, 等待期間繼續處理 Qt 事件
-            self.instance_video.set_hwnd(0, process_events=True)
-
-            if self.is_exiting:
-                return
-
-            self.unregister_power_notification()
-
-            self.instance_image.set_hwnd(0)
-
-            # 銷毀失效的 HWND, 重新向 Windows 申請新的 HWND
-            self.hide()
-            self.destroy(True, True)
-            self.create()
-
-            # 建立視窗
-            self.setWindowFlags(
-                Qt.WindowType.FramelessWindowHint |
-                Qt.WindowType.Tool |
-                Qt.WindowType.WindowDoesNotAcceptFocus
-            )
-            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            self.setGeometry(self.target_screen.geometry())
-
-            self.show()
-
-            # 重新掛載前套用目前螢幕方向的縮放設定
-            self.apply_scaling()
-            # 掛載到桌布
             self.attach_to_desktop()
 
-            # 恢復進度
-            if self.current_media:
-                self.apply_playback_state(force=True)
+            if recreate:
+                self.show()
+                if self.current_media:
+                    self.apply_playback_state(force=True)
+                logger.info("重新掛載桌布 - 完成")
 
             self.reattach_retry_count = 0
-
-            logger.info("重新掛載桌布 - 完成")
+            return True
 
         except Exception:
 
-            logger.exception("重新掛載桌布時發生錯誤")
-
-            self.is_recreating = False
+            logger.exception("掛載桌布時發生錯誤 - %s", self.screen_id)
+            if self.is_exiting:
+                return False
 
             if self.reattach_retry_count < 2:
-
                 self.reattach_retry_count += 1
-                self.schedule_reattach(2000)
-
-                logger.warning("正在重試重新掛載桌布(第 %s 次)", self.reattach_retry_count)
+                retry = True
+                logger.warning("安排重試掛載桌布(第 %s 次) - %s", self.reattach_retry_count, self.screen_id)
 
             else:
-                logger.error("重新掛載桌布失敗")
+                logger.error("重新掛載桌布失敗 - %s", self.screen_id)
+
+            return False
 
         finally:
             self.is_recreating = False
-            self.reattach_finished.emit()
+            if retry:
+                self.schedule_reattach(2000)
+            if recreate:
+                self.reattach_finished.emit()
 
 
     def on_screen_changed(self, geometry) -> None:
@@ -935,6 +934,19 @@ class Wallpaper(QWidget):
         self.applied_background = request
 
 
+    def _detach_outputs(self) -> None:
+        """
+        解除輸出時保留播放意圖與進度, 等待期間繼續處理 Qt 事件
+        """
+
+        self.instance_video.set_hwnd(0, process_events=True)
+        if self.is_exiting:
+            return
+
+        self.unregister_power_notification()
+        self.instance_image.set_hwnd(0)
+
+
     def attach_to_desktop(self) -> None:
         """
         將 Qt 視窗移到 Windows 桌布層
@@ -947,13 +959,19 @@ class Wallpaper(QWidget):
 
         set_windows_as_wallpaper(hwnd)
 
-        # 重新設定圖片與影片輸出的目標 HWND
-        self.instance_video.set_hwnd(hwnd)
-        self.instance_image.set_hwnd(hwnd)
+        try:
+            # 重新設定圖片與影片輸出的目標 HWND
+            self.instance_video.set_hwnd(hwnd)
+            self.instance_image.set_hwnd(hwnd)
 
-        self.power_notify = register_power_notification(hwnd)
-        if not self.power_notify:
-            logger.error("螢幕電源通知註冊失敗")
+            self.power_notify = register_power_notification(hwnd)
+            if not self.power_notify:
+                logger.error("螢幕電源通知註冊失敗")
+
+        except Exception:
+            # 綁定到一半失敗時, 避免後續播放使用未完成掛載的視窗
+            self._detach_outputs()
+            raise
 
 
     def enable_fullscreen_detection(self) -> None:
@@ -1412,6 +1430,9 @@ class Tray:
             wallpaper.deleteLater()
             return
 
+        attached = wallpaper.try_attach()
+
+        # 等待重掛時仍加入群組, 由顯示模組保留最新的播放要求
         self.wallpapers[wallpaper.screen_id] = wallpaper
         wallpaper.auto_pause_handler = self.group_controller.check_auto_pause
         wallpaper.reattach_finished.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
@@ -1425,7 +1446,9 @@ class Tray:
         self.group_controller.add_screen(wallpaper, config, lambda: next(iter(get_media()), None), startup_ms=startup_ms)
         wallpaper.media_changed.connect(self.refresh_tooltip, Qt.ConnectionType.QueuedConnection)
         wallpaper.media_changed.connect(self.request_backgrounds, Qt.ConnectionType.QueuedConnection)
-        wallpaper.show()
+
+        if attached:
+            wallpaper.show()
 
         if startup_ms is None:
             config_store.media.save()
