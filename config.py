@@ -648,8 +648,7 @@ class ConfigStore:
         except Exception:
 
             try:
-                if temp_path.exists():
-                    temp_path.unlink()
+                temp_path.unlink(missing_ok=True)
 
             except Exception:
                 pass
