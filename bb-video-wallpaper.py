@@ -2472,14 +2472,20 @@ class Tray:
         """
 
         if not self.is_exiting and font_size != self.font_size:
-            config = config_store.load()
-            config["fontSize"] = font_size
+            try:
+                config = config_store.load()
 
-            if config_store.save(config):
-                self.font_size = font_size
-                font = self.app.font()
-                font.setPointSize(font_size)
-                self.app.setFont(font)
+            except OSError:
+                pass
+
+            else:
+                config["fontSize"] = font_size
+
+                if config_store.save(config):
+                    self.font_size = font_size
+                    font = self.app.font()
+                    font.setPointSize(font_size)
+                    self.app.setFont(font)
 
         for size, action in self.font_size_actions.items():
             action.setChecked(size == self.font_size)
@@ -2494,7 +2500,12 @@ class Tray:
             self.preview_size_actions[self.preview_size].setChecked(True)
             return
 
-        config = config_store.load()
+        try:
+            config = config_store.load()
+        except OSError:
+            self.preview_size_actions[self.preview_size].setChecked(True)
+            return
+
         config["previewSize"] = preview_size
 
         if not config_store.save(config):
